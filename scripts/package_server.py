@@ -18,7 +18,8 @@ def build(target):
         raise ValueError("Expected the empty server template. Run npm run build:server.")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        for file in ("Caddyfile", "compose.yaml", "SERVER.md"):
+        shutil.copyfile(ROOT / "docs/deployment.md", folder / "README.md")
+        for file in ("Caddyfile", "compose.yaml"):
             shutil.copyfile(ROOT / file, folder / file)
         (folder / "scripts").mkdir()
         for module in ("server", "arrivals", "refresh", "configure", "tmb", "transit"):
