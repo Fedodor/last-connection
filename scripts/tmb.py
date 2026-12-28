@@ -62,6 +62,26 @@ def seconds(value):
     return h * 3600 + m * 60 + s
 
 
+def read_shapes(archive, wanted, prefix):
+    if not wanted or "shapes.txt" not in archive.namelist():
+        return {}
+    points = {}
+    with io.TextIOWrapper(archive.open("shapes.txt"), encoding="utf-8-sig") as src:
+        for row in csv.DictReader(src):
+            key = prefix + row["shape_id"].strip()
+            if key not in wanted:
+                continue
+            lon, lat = float(row["shape_pt_lon"]), float(row["shape_pt_lat"])
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                raise ValueError("Invalid shape coordinates")
+            points.setdefault(key, []).append((int(row["shape_pt_sequence"]), lon, lat))
+    return {
+        key: [[x, y] for _, x, y in sorted(path)]
+        for key, path in points.items()
+        if len(path) >= 2
+    }
+
+
 def compile_feed(z, first, days, renfe=None):
     def rows(name):
         with io.TextIOWrapper(
@@ -120,6 +140,7 @@ def compile_feed(z, first, days, renfe=None):
         times.update(rtime)
         stops.update(rs)
         active.update(ra)
+    wanted = set()
     packed = []
     kinds = {}
     modes = {}
@@ -147,7 +168,13 @@ def compile_feed(z, first, days, renfe=None):
                 trip.get("trip_headsign", "").strip()
                 or stops[calls[-1][1]]["stop_name"]
             )
-            packed.append([*record, headsign])
+            item = [*record, headsign]
+            shape = trip.get("shape_id", "").strip()
+            if shape:
+                key = ("rail:" if mode == "rail" else "tmb:") + shape
+                wanted.add(key)
+                item.append(key)
+            packed.append(item)
             modes[line] = mode
             for sid, _, _ in record[2]:
                 used.add(sid)
@@ -168,7 +195,12 @@ def compile_feed(z, first, days, renfe=None):
             walks.setdefault(a, {})[b] = int(edge["min_transfer_time"])
     if not packed or not walks:
         raise ValueError("No metro timetable or transfers")
+    shapes = read_shapes(z, wanted, "tmb:")
+    if renfe:
+        with ZipFile(renfe) as archive:
+            shapes.update(read_shapes(archive, wanted, "rail:"))
     return {
+        "shapes": shapes,
         "packed": packed,
         "kinds": kinds,
         "modes": modes,

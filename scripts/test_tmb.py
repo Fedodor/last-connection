@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 from zipfile import ZipFile
 
-from tmb import compile_feed, seconds
+from tmb import compile_feed, seconds, read_shapes
 
 
 class ImportTests(unittest.TestCase):
@@ -48,3 +48,10 @@ class ImportTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 compile_feed(archive, date(2026, 12, 31), 2)
+
+    def test_shapes_are_ordered_filtered_and_namespaced(self):
+        with ZipFile(io.BytesIO(), "w") as archive:
+            archive.writestr("shapes.txt", "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\n"
+                             "a,41,2,10\na,42,3,2\nb,41,2,1\nb,42,3,2\n")
+            self.assertEqual(read_shapes(archive, {"rail:a"}, "rail:"),
+                             {"rail:a": [[3, 42], [2, 41]]})

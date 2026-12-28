@@ -32,3 +32,27 @@ test('draw walking links only between separate stops and keep line colors', () =
   assert.equal(data.filter((f) => f.geometry.type === 'Point').length, 4);
   assert.deepEqual(features(feed, []).features, []);
 });
+test('clip a reversed shape between stops and fall back only beyond coverage', () => {
+  const bend = [2.015, 41.001];
+  const feed = {
+    coords,
+    stations: {},
+    lines: { R: 'red' },
+    shapes: { s: [[2, 41], [2.012, 41], bend, [2.018, 41], [2.021, 41]] },
+  };
+  const paths = features(feed, [{ line: 'R', shape: 's', stops: ['d', 'c', 'b'] }]).features;
+  assert.equal(paths[0].properties.approximate, true);
+  assert.equal(paths[1].properties.approximate, false);
+  assert.deepEqual(paths[1].geometry.coordinates, [
+    coords.c,
+    [2.018, 41],
+    bend,
+    [2.012, 41],
+    coords.b,
+  ]);
+});
+test('reject extreme detours through distant branches', () => {
+  const feed = { coords, stations: {}, lines: {}, shapes: { s: [coords.a, [2, 42], coords.b] } };
+  const data = features(feed, [{ shape: 's', stops: ['a', 'b'] }]);
+  assert.equal(data.features[0].properties.approximate, true);
+});

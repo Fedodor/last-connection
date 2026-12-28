@@ -25,13 +25,60 @@ export function features(feed, legs) {
     if (previous && previous !== start)
       add('LineString', [feed.coords[previous], feed.coords[start]], { walk: true });
     const color = feed.lines[leg.line];
-    add(
-      'LineString',
-      leg.stops.map((id) => feed.coords[id]),
-      { color, walk: false },
-    );
+    const stops = leg.stops.map((id) => feed.coords[id]);
+    const path = feed.shapes?.[leg.shape];
+    const matches = stops.map((p) => path && project(p, path));
+    for (let j = 1; j < stops.length; j++) {
+      const a = stops[j - 1],
+        b = stops[j];
+      const section = clip(path, matches[j - 1], matches[j], metres(a, b));
+      if (section) {
+        section[0] = a;
+        section[section.length - 1] = b;
+      }
+      add('LineString', section ?? [a, b], { color, walk: false, approximate: !section });
+    }
     for (const id of leg.stops) stations.add(id);
   }
   for (const id of stations) add('Point', feed.coords[id], { name: feed.stations[id] });
   return { type: 'FeatureCollection', features };
+}
+
+// Project onto segments, not just vertices. The same rail shape may serve both directions.
+function project([x, y], path) {
+  const k = Math.cos((y * Math.PI) / 180);
+  let best = null,
+    distance = Infinity;
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = path[i - 1],
+      [c, d] = path[i];
+    const dx = (c - a) * k,
+      dy = d - b,
+      length = dx * dx + dy * dy;
+    if (!length) continue;
+    const t = Math.max(0, Math.min(1, ((x - a) * k * dx + (y - b) * dy) / length));
+    const point = [a + t * (c - a), b + t * (d - b)];
+    const error = ((point[0] - x) * k) ** 2 + (point[1] - y) ** 2;
+    if (error < distance) {
+      best = { point, index: i - 1 + t };
+      distance = error;
+    }
+  }
+  return distance * 111320 ** 2 <= 250 ** 2 ? best : null;
+}
+
+function clip(path, first, last, direct) {
+  if (!first || !last || first.index === last.index) return null;
+  const reverse = first.index > last.index;
+  const [start, end] = reverse ? [last, first] : [first, last];
+  const section = [
+    start.point,
+    ...path.slice(Math.floor(start.index) + 1, Math.ceil(end.index)),
+    end.point,
+  ];
+  // Reject jumps across loops or branches when the nearest segment is ambiguous.
+  let length = 0;
+  for (let i = 1; i < section.length; i++) length += metres(section[i - 1], section[i]);
+  if (length > direct * 4 + 500 || length < direct * 0.4) return null;
+  return reverse ? section.reverse() : section;
 }

@@ -58,7 +58,7 @@ function scan(
       } else if (feed.walks[platform] !== undefined) add(platform, feed.walks[platform]);
     }
     let improved = false;
-    for (const { line, calls, headsign } of trips) {
+    for (const { line, calls, headsign, shape } of trips) {
       const step = reverse ? -1 : 1;
       let board = -1,
         previous;
@@ -73,6 +73,7 @@ function scan(
                 {
                   line,
                   headsign,
+                  ...(shape ? { shape } : {}),
                   start: calls[board].departure / scale,
                   end: arrival / scale,
                   entry: calls[board].platform ?? calls[board].id,

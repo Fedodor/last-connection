@@ -10,11 +10,12 @@ export function prepare(raw) {
       (edges[a] ??= []).push({ to: b, seconds, estimated });
     }
   }
-  const trips = packed.map(([line, service, rows, dates, headsign]) => ({
+  const trips = packed.map(([line, service, rows, dates, headsign, shape]) => ({
     line,
     service,
     dates,
     headsign,
+    shape,
     calls: rows.map(([platform, arrival, departure]) => ({
       id: parents[platform],
       platform,

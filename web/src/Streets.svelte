@@ -10,10 +10,14 @@
     markers = [],
     popup,
     loaded = $state(false);
+  let data = $derived(features(feed, trip?.legs ?? []));
   function routeBounds() {
     const bounds = new lib.LngLatBounds();
     for (const id of [from, to, ...(trip?.legs ?? []).flatMap((l) => l.stops)])
       bounds.extend(feed.coords[id]);
+    for (const f of data.features)
+      if (f.geometry.type === 'LineString')
+        for (const point of f.geometry.coordinates) bounds.extend(point);
     return bounds;
   }
   function fit() {
@@ -23,7 +27,7 @@
     if (!loaded) return;
     popup?.remove();
     markers.forEach((m) => m.remove());
-    map.getSource('journey').setData(features(feed, trip?.legs ?? []));
+    map.getSource('journey').setData(data);
     markers = [from, to].map((id, i) => {
       const node = document.createElement('button');
       node.textContent = i ? 'B' : 'A';
@@ -53,7 +57,7 @@
       lib.setWorkerCount(2);
       const source = 'journey';
       /** @type {import('maplibre-gl').FilterSpecification} */
-      const rides = ['==', ['get', 'walk'], false];
+      const rides = ['==', ['get', 'approximate'], false];
       map = new lib.Map({
         container,
         attributionControl: false,
@@ -100,6 +104,13 @@
               source,
               filter: rides,
               paint: { 'line-color': ['get', 'color'], 'line-width': 5 },
+            },
+            {
+              id: 'approximate',
+              type: 'line',
+              source,
+              filter: ['==', ['get', 'approximate'], true],
+              paint: { 'line-color': ['get', 'color'], 'line-width': 5, 'line-dasharray': [2, 1] },
             },
             {
               id: 'calls',
