@@ -70,6 +70,12 @@ For GitHub Pages, select **GitHub Actions** as the Pages source in repository se
 
 The public build uses the fictional feed. Keep `web/dist-tmb/` and the loopback arrival server private. Do not copy credentials into a static host or GitHub Pages.
 
+## Self-hosted Barcelona service
+
+The [Linux and Docker Compose guide](SERVER.md) covers a public HTTPS deployment with Caddy, existing reverse proxies and an optional private Tailscale Serve origin. Users open the PWA without a TMB key. The server imports seven nights, stores the last valid snapshot and proxies forecasts for known stops. Route searches and favorites stay on the device. Check operator redistribution terms before public deployment.
+
+Download the **last-connection-server** artifact from Checks and unpack the ZIP inside. To build it locally, run `cd web && npm ci && npm run build:server`, then run `python3 scripts/package_server.py` from the repository root. Packaging includes a pinned Waitress dependency and an empty timetable template. It excludes operator data, caches and credentials. GitHub Actions builds the archive without accessing your server.
+
 ## Private timetable for metro, buses and Rodalies
 
 The optional [Python importer](scripts/tmb.py) combines TMB metro and bus services with optional Renfe trains. Use Python 3.11+ with time zone data and a [TMB developer account](https://developer.tmb.cat/). Set `TMB_APP_ID` and `App_Tmb` only in the environment of the importer or local arrival server. The latter is the API key. Keep both out of client configuration, Git and shell history.

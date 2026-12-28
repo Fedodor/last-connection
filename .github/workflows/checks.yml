@@ -39,6 +39,16 @@ jobs:
           npm test
           npm run build
           node verify-public.js
+          npm run build:server
+      - name: Assemble server bundle without credentials or operator data
+        run: |
+          python3 scripts/package_server.py
+          LC_UID=1000 LC_GID=1000 LC_PUBLIC_HOST=test.example.org docker compose --profile https config -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: last-connection-server
+          path: last-connection-server.zip
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: last-connection
