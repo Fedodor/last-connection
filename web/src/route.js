@@ -21,19 +21,74 @@ function activeServices(feed, date) {
   return services;
 }
 
+// Each round boards one more train. Read only the previous round so input
+// order cannot create an extra transfer. Walk times depend only on the stop.
+function scan(trips, walks, origin, destination, time, buffer, reverse = false) {
+  let best = new Map([[origin, { time, legs: [] }]]);
+  const better = (a, b) => (reverse ? a > b : a < b);
+  for (let round = 0; round < 3; round++) {
+    const next = new Map(best);
+    let improved = false;
+    for (const { line, calls } of trips) {
+      const step = reverse ? -1 : 1;
+      let board = -1,
+        previous;
+      for (let i = reverse ? calls.length - 1 : 0; i >= 0 && i < calls.length; i += step) {
+        const { id, arrival, departure } = calls[i];
+        const at = reverse ? departure : arrival;
+        if (board !== -1 && (!next.has(id) || better(at, next.get(id).time))) {
+          const legs = reverse
+            ? []
+            : [
+                ...previous.legs,
+                {
+                  line,
+                  start: calls[board].departure,
+                  end: arrival,
+                  stops: calls.slice(board, i + 1).map((call) => call.id),
+                },
+              ];
+          next.set(id, { time: at, legs });
+          improved = true;
+        }
+        const label = best.get(id);
+        if (board !== -1 || !label || (id !== origin && walks[id] === undefined)) continue;
+        const change = id === origin ? 0 : walks[id] + buffer;
+        if (reverse ? arrival + change <= label.time : label.time + change <= departure) {
+          board = i;
+          previous = label;
+        }
+      }
+    }
+    best = next;
+    if (!improved) break;
+  }
+  return best.get(destination);
+}
+
 export function plan(feed, from, to, date, time, buffer) {
+  if (from === to) return null;
   const services = activeServices(feed, date);
-  const runs = (leg) => services.has(leg.service);
-  const arrive = (j) => (j.second || j.first).end;
-  const options = (feed.journeys[from + '-' + to] || [])
-    .filter((j) => runs(j.first) && (!j.second || runs(j.second)))
-    .sort((a, b) => b.first.start - a.first.start || arrive(a) - arrive(b));
-  const usable = options.filter((j) => !j.second || j.margin >= buffer);
-  if (!usable.length) return null;
-  const last = usable[0];
-  const next = usable
-    .filter((j) => j.first.start >= time)
-    .sort((a, b) => arrive(a) - arrive(b) || a.first.start - b.first.start)[0];
-  const rejected = options.find((j) => j.first.start > last.first.start && j.first.start >= time);
-  return { last, next, rejected, wait: last.first.start - time };
+  const trips = feed.trips.filter((trip) => services.has(trip.service));
+  const latest = (reserve) => scan(trips, feed.walks, to, from, Infinity, reserve, true)?.time;
+  function journey(start, reserve) {
+    const path = scan(trips, feed.walks, from, to, start, reserve);
+    if (!path) return;
+    const { legs } = path;
+    const transfers = legs.slice(1).map((leg, i) => {
+      const id = leg.stops[0],
+        walk = feed.walks[id],
+        arrival = legs[i].end;
+      return { id, walk, arrival, departure: leg.start, margin: leg.start - arrival - walk };
+    });
+    return { legs, transfers, first: legs[0], end: path.time };
+  }
+  const departure = latest(buffer);
+  if (departure === undefined) return null;
+  const last = journey(departure, buffer);
+  const next = time <= departure ? journey(time, buffer) : undefined;
+  const relaxed = buffer && !next ? latest(0) : undefined;
+  const rejected =
+    relaxed >= time ? journey(relaxed, 0).transfers.find((t) => t.margin < buffer) : undefined;
+  return { last, next, rejected, wait: departure - time };
 }

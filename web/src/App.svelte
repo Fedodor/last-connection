@@ -40,8 +40,8 @@
       : '—',
   );
   let trip = $derived(earliest && result?.next ? result.next : result?.last);
-  let end = $derived(trip && (trip.second || trip.first).end);
-  let transfer = $derived(trip?.second && feed.stations[trip.second.stops[0]]);
+  let end = $derived(trip?.end);
+  let transfer = $derived(result?.rejected && feed.stations[result.rejected.id]);
   let unit = $derived(en ? 'min' : 'мин');
   const start = 1350,
     finish = 1530;
@@ -217,7 +217,7 @@
         <div class="counter">
           <button
             aria-label={en ? 'Less buffer' : 'Уменьшить резерв'}
-            disabled={!buffer || !trip?.second}
+            disabled={!buffer || !trip?.transfers.length}
             onclick={() => buffer--}
           >
             <Minus size={16} />
@@ -225,7 +225,7 @@
           <b>{buffer} {unit}</b>
           <button
             aria-label={en ? 'More buffer' : 'Увеличить резерв'}
-            disabled={buffer === 10 || !trip?.second}
+            disabled={buffer === 10 || !trip?.transfers.length}
             onclick={() => buffer++}
           >
             <Plus size={16} />
@@ -233,14 +233,25 @@
         </div>
       </div>
       <small>
-        {trip?.second
+        {trip?.transfers.length
           ? en
-            ? `Extra time on top of the ${trip.walk} min walk.`
-            : `Сверх ${trip.walk} мин на переход между линиями.`
+            ? 'Extra time for each transfer, beyond the walk.'
+            : 'Дополнительное время на каждую пересадку.'
           : en
             ? 'Applies only to transfers.'
             : 'Учитывается только при пересадке.'}
       </small>
+      <button
+        class="example"
+        onclick={() => {
+          reset();
+          to = 'CIU';
+        }}
+      >
+        <TrainFront size={16} />{en ? 'Try two transfers' : 'Пример с двумя пересадками'}<ArrowRight
+          size={16}
+        />
+      </button>
     </section>
     <section class={['panel route', { missed }]}>
       <Metro journey={trip} {from} {to} {en} bind:zoomed />
@@ -265,15 +276,15 @@
             <strong>
               {clock(trip.first.start)}{#if trip.first.start >= 1440}<sup>+1</sup>{/if}
             </strong>
-            <span class="track" style={'--line:' + feed.lines[trip.first.line]}>
-              <b>{trip.first.line}</b>
-            </span>
-            {#if trip.second}
-              <span class="walk"><Footprints size={16} />{trip.walk} {unit}</span>
-              <span class="track" style={'--line:' + feed.lines[trip.second.line]}>
-                <b>{trip.second.line}</b>
-              </span>
-            {/if}
+            {#each trip.legs as leg, i}
+              {#if i}
+                <span class="walk">
+                  <Footprints size={16} />{trip.transfers[i - 1].walk}
+                  {unit}
+                </span>
+              {/if}
+              <span class="track" style={'--line:' + feed.lines[leg.line]}><b>{leg.line}</b></span>
+            {/each}
             <strong>
               {clock(end)}{#if end >= 1440}<sup>+1</sup>{/if}
             </strong>
@@ -297,13 +308,16 @@
                   ? 'Showing the last trip you missed.'
                   : 'Показан последний пропущенный маршрут.'}
               </span>
-            {:else if trip.second}
-              <TrainFront size={17} /><span>
-                <b>{transfer}</b>
-                {clock(trip.first.end)} → {clock(trip.second.start)} · {en ? 'Spare time' : 'Запас'}
-                {trip.margin - buffer}
-                {unit}
-              </span>
+            {:else if trip.transfers.length}
+              <div class="changes">
+                {#each trip.transfers as change}
+                  <div class="change">
+                    <TrainFront size={17} /><b>{feed.stations[change.id]}</b>
+                    <span>{clock(change.arrival)} → {clock(change.departure)}</span>
+                    <span>{en ? 'Spare time' : 'Запас'} {change.margin - buffer} {unit}</span>
+                  </div>
+                {/each}
+              </div>
             {:else}
               <ArrowRight size={17} />{en ? 'Direct train' : 'Без пересадок'}
             {/if}

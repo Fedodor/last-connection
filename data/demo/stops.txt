@@ -10,3 +10,6 @@ UNI,Universitat,41.385,2.164
 URQ,Urquinaona,41.389,2.173
 ARC,Arc de Triomf,41.392,2.181
 MAR,Marina,41.395,2.188
+JAU,Jaume I,41.383,2.179
+BAR,Barceloneta,41.382,2.185
+CIU,Ciutadella,41.388,2.193

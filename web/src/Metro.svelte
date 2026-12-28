@@ -5,26 +5,30 @@
     PAR: [119, 306, 0, 34],
     DRA: [265, 306, 14, 25],
     LIC: [331, 240, 17, 14],
-    CAT: [393, 178, 10, 40],
+    CAT: [393, 178, 0, -23],
     PAS: [328, 113, 18, -7],
     DIA: [272, 57, -19, 3],
     URG: [82, 119, 0, -18],
     UNI: [216, 178, 0, 28],
-    URQ: [501, 178, 20, 20],
+    URQ: [501, 178, 20, 22],
     ARC: [577, 102, 0, -19],
+    JAU: [501, 245, 16, 5],
+    BAR: [501, 310, -17, 7],
+    CIU: [688, 269, 0, 36],
     MAR: [691, 102, 0, -25],
   };
   const tracks = {
     L1: 'M-180 -143 L132 169 Q141 178 154 178 H491 Q501 178 509 170 L569 110 Q577 102 589 102 H1000',
+    L4: 'M501 0 V310 L688 269 L820 137',
     L3: 'M35 -180 L393 178 L273 298 Q265 306 253 306 H-200',
   };
   const path = (ids) => ids.map((id) => coords[id].slice(0, 2).join(',')).join(' ');
-  let legs = $derived([journey?.first, journey?.second].filter(Boolean));
+  let legs = $derived(journey?.legs ?? []);
   let active = $derived(legs.flatMap((leg) => leg.stops));
   let markers = $derived(
     Object.entries(coords).map(([id, [x, y, dx, dy]]) => {
       const end = id === from || id === to;
-      const transfer = journey?.second && id === journey.second.stops[0];
+      const transfer = journey?.transfers.some((t) => id === t.id);
       const color = active.includes(id) || end ? '#f5f8ff' : '#a2aab5';
       return { id, x, y, dx, dy, end, transfer, color };
     }),
@@ -141,7 +145,7 @@
       letter-spacing="3"
     >
       <text x="44" y="57">EIXAMPLE</text><text x="160" y="255">EL RAVAL</text>
-      <text x="427" y="274">EL BORN</text>
+      <text x="398" y="277">EL BORN</text>
       <text x="555" y="46">FORT PIENC</text>
       <text x="626" y="363" fill="#80b0cb" font-size="11" transform="rotate(-30 626 363)">
         MEDITERRANI
