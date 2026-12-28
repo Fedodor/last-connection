@@ -1,6 +1,7 @@
 <script>
   import { tick } from 'svelte';
-  import { Bus, TrainFront, TramFront, X, Search } from '@lucide/svelte';
+  import { nearby } from './geo.js';
+  import { LocateFixed, Bus, TrainFront, TramFront, X, Search } from '@lucide/svelte';
   import feed from './feed.js';
   let { en, from = $bindable(), to = $bindable(), modes } = $props();
   let dialog, input;
@@ -33,16 +34,48 @@
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+  let position = $state(null),
+    locating = $state(false),
+    denied = $state(false);
+  let request = 0;
+  function clearLocation() {
+    request++;
+    position = null;
+    locating = false;
+    denied = false;
+  }
+  function locate() {
+    if (position || locating) return clearLocation();
+    const id = ++request;
+    denied = false;
+    locating = true;
+    function fail() {
+      if (id !== request) return;
+      locating = false;
+      denied = true;
+    }
+    if (!navigator.geolocation) return fail();
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (id !== request) return;
+        position = [coords.longitude, coords.latitude];
+        locating = false;
+      },
+      fail,
+      { timeout: 10000, maximumAge: 30000 },
+    );
+  }
   let list = $derived.by(() => {
     const words = normalize(query).split(' ');
-    return stops
-      .filter(
-        (s) =>
-          s.id !== (origin ? to : from) &&
-          modes.includes(s.mode) &&
-          (kind === 'all' || s.mode === kind) &&
-          words.every((w) => s.text.includes(w)),
-      )
+    const matching = stops.filter(
+      (s) =>
+        s.id !== (origin ? to : from) &&
+        modes.includes(s.mode) &&
+        (kind === 'all' || s.mode === kind) &&
+        words.every((w) => s.text.includes(w)),
+    );
+    if (position) return nearby(matching, feed.coords, position).slice(0, 60);
+    return matching
       .sort(
         (a, b) =>
           Number(feed.codes[b.id] === query.trim()) - Number(feed.codes[a.id] === query.trim()),
@@ -78,7 +111,11 @@
     <b>{feed.stations[start ? from : to]}</b>
   </button>
 {/each}
-<dialog bind:this={dialog} aria-label={en ? 'Find a stop' : 'Поиск остановки'}>
+<dialog
+  onclose={clearLocation}
+  bind:this={dialog}
+  aria-label={en ? 'Find a stop' : 'Поиск остановки'}
+>
   <div class="row">
     <h2>{origin ? (en ? 'From' : 'Откуда') : en ? 'To' : 'Куда'}</h2>
     <button aria-label={en ? 'Close' : 'Закрыть'} onclick={() => dialog.close()}>
@@ -115,7 +152,32 @@
       </button>
     {/each}
   </div>
-  {#key query + kind}
+  <button class="locate" aria-pressed={!!position} onclick={locate}>
+    <LocateFixed size={16} />
+    {locating
+      ? en
+        ? 'Locating… Cancel'
+        : 'Ищу… Отменить'
+      : position
+        ? en
+          ? 'Within 3 km · Clear'
+          : 'В радиусе 3 км · Сбросить'
+        : en
+          ? 'Stops near me'
+          : 'Остановки рядом со мной'}
+  </button>
+  <div class="hint" role="status">
+    {#if denied}{en
+        ? 'Location unavailable. Check browser permissions or search by name.'
+        : 'Геопозиция недоступна. Проверь разрешения или введи название.'}
+    {:else if position}{en
+        ? 'Straight-line distance. Allow time to reach the stop.'
+        : 'По прямой. Учти время до остановки.'}
+    {:else}{en
+        ? 'Distance is calculated on this device.'
+        : 'Расстояние вычисляется на устройстве.'}{/if}
+  </div>
+  {#key query + kind + Boolean(position)}
     <div class="results">
       {#each list as item}
         <button onclick={() => choose(item.id)}>
@@ -123,7 +185,8 @@
               size={20}
             />{:else}<TramFront size={20} />{/if}
           <div>
-            {item.name}<small>
+            {item.name}
+            {#if position}<strong> · {item.distance} {en ? 'm' : 'м'}</strong>{/if}<small>
               {feed.codes[item.id] ? '#' + feed.codes[item.id] + ' · ' : ''}{item.lines.join(' · ')}
             </small>
           </div>
@@ -134,6 +197,20 @@
 </dialog>
 
 <style>
+  .locate,
+  strong {
+    color: var(--lime);
+    font-size: 13px;
+    gap: 7px;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--dim);
+    margin: 6px 0;
+  }
+  .types {
+    flex-wrap: wrap;
+  }
   .current {
     width: 100%;
     text-align: left;

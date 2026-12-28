@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "connect-src 'self'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "connect-src 'self' blob: https://tile.openstreetmap.org; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 

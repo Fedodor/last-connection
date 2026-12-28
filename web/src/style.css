@@ -978,3 +978,26 @@ input[type='date']::-webkit-calendar-picker-indicator {
     gap: 2px;
   }
 }
+.map-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 16px;
+  flex-wrap: wrap;
+}
+.map-choice button {
+  font-size: 13px;
+  font-weight: 650;
+  padding: 7px 12px;
+  border-radius: 9px;
+  color: var(--dim);
+}
+.map-choice button[aria-pressed='true'] {
+  background: #28362c;
+  color: var(--lime);
+}
+.map-choice small {
+  font-size: 12px;
+  color: var(--dim);
+  margin-left: auto;
+}

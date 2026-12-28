@@ -19,6 +19,9 @@
   import Arrivals from './Arrivals.svelte';
   import Recovery from './Recovery.svelte';
   import StopPicker from './StopPicker.svelte';
+  import Streets from './Streets.svelte';
+  let street = $state(false),
+    unavailable = $state(false);
   import Network from './Network.svelte';
   const live = feed.live;
   const initialFrom = live ? 'P.6660210' : 'PAR',
@@ -104,6 +107,7 @@
     buffer = 0;
     choice = 'last';
     zoomed = false;
+    unavailable = false;
   }
   function swap() {
     [from, to] = [to, from];
@@ -223,7 +227,13 @@
     <section class="panel controls">
       <div class="row heading">
         <h2>{en ? 'Your trip' : 'Ваша поездка'}</h2>
-        <button class="reset" onclick={reset}>
+        <button
+          class="reset"
+          onclick={() => {
+            street = false;
+            reset();
+          }}
+        >
           <RotateCcw size={14} />{en ? 'Reset' : 'Сбросить'}
         </button>
       </div>
@@ -390,13 +400,55 @@
         </button>{/if}
     </section>
     <section class={['panel route', { missed }]}>
-      {#if live}<Network journey={trip} {from} {to} {en} bind:zoomed />{:else}<Metro
-          journey={trip}
-          {from}
-          {to}
-          {en}
-          bind:zoomed
-        />{/if}
+      {#if live}
+        {#if location.protocol !== 'file:'}
+          <div class="map-choice">
+            <button
+              aria-pressed={!street}
+              onclick={() => {
+                street = false;
+                unavailable = false;
+              }}
+            >
+              {en ? 'Diagram' : 'Схема'}
+            </button>
+            <button
+              aria-pressed={street}
+              onclick={() => {
+                street = true;
+                unavailable = false;
+              }}
+            >
+              {en ? 'Street map' : 'Карта'}
+            </button>
+            <small role="status">
+              {unavailable
+                ? en
+                  ? 'Map unavailable. Showing diagram.'
+                  : 'Карта недоступна. Показываем схему.'
+                : street
+                  ? en
+                    ? 'Straight lines between stops'
+                    : 'Остановки соединены по прямой'
+                  : en
+                    ? 'Street tiles from OpenStreetMap'
+                    : 'Карта загружается из OpenStreetMap'}
+            </small>
+          </div>
+        {/if}
+        {#if street}
+          <Streets
+            {trip}
+            {from}
+            {to}
+            {en}
+            fail={() => {
+              unavailable = true;
+              street = false;
+            }}
+          />
+        {:else}<Network journey={trip} {from} {to} {en} bind:zoomed />{/if}
+      {:else}<Metro journey={trip} {from} {to} {en} bind:zoomed />{/if}
       {#if trip}
         <div class="itinerary">
           <div class="row option-row">

@@ -8,11 +8,13 @@ const notices = [
   '@fontsource-variable/jetbrains-mono/LICENSE',
   '@lucide/svelte/LICENSE',
   'svelte/LICENSE.md',
+  ...(process.env.TMB_BUILD === '1' ? ['maplibre-gl/LICENSE.txt'] : []),
 ]
   .map((file) => readFileSync(new URL('./node_modules/' + file, import.meta.url), 'utf8'))
   .join('\n');
 
 export default defineConfig({
+  define: { 'import.meta.env.PRIVATE_MAP': JSON.stringify(process.env.TMB_BUILD === '1') },
   resolve: {
     alias: process.env.TMB_BUILD === '1' ? { './timetable.json': './tmb.local.json' } : {},
   },

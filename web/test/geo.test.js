@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { features, metres, nearby } from '../src/geo.js';
+const coords = { a: [2, 41], b: [2.01, 41], c: [2.02, 41], d: [2.04, 41] };
+test('distance uses longitude first and accounts for latitude', () => {
+  assert.equal(metres(coords.a, coords.a), 0);
+  assert.equal(metres(coords.a, coords.b), 839);
+  assert.equal(metres(coords.a, [2, 41.01]), 1112);
+});
+test('nearby respects prefiltered candidates, 3 km radius and original sort order', () => {
+  const stops = ['c', 'd', 'b'].map((id) => ({ id }));
+  assert.deepEqual(nearby(stops, coords, coords.a), [
+    { id: 'b', distance: 839 },
+    { id: 'c', distance: 1678 },
+  ]);
+  assert.deepEqual(stops, [{ id: 'c' }, { id: 'd' }, { id: 'b' }]);
+  assert.deepEqual(nearby(stops, coords, [0, 0]), []);
+});
+test('draw walking links only between separate stops and keep line colors', () => {
+  const feed = { coords, stations: { a: 'A', b: 'B', c: 'C', d: 'D' }, lines: { L: '#ffffff' } };
+  const legs = [
+    ['a', 'b'],
+    ['c', 'd'],
+    ['d', 'a'],
+  ].map((stops) => ({ line: 'L', stops }));
+  const data = features(feed, legs).features;
+  assert.deepEqual(
+    data.filter((f) => f.properties.walk).map((f) => f.geometry.coordinates),
+    [[coords.b, coords.c]],
+  );
+  assert.equal(data.filter((f) => f.properties.color === '#ffffff').length, 3);
+  assert.equal(data.filter((f) => f.geometry.type === 'Point').length, 4);
+  assert.deepEqual(features(feed, []).features, []);
+});

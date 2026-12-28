@@ -77,6 +77,18 @@ Rerun the importer and web build to refresh. The [Renfe Cercanías feed](https:/
 - Try **T2B → Marina** to combine bus and metro, or **Paral·lel → Sitges** for metro and Rodalies when available. Check the destination sign on each leg. The network view projects stop coordinates and draws straight segments between calls.
 - Each evening covers 20:00 through 04:59 local time. Post-midnight services can have times like 24:15 on the selected date or 00:15 on the next calendar date. The [importer](scripts/transit.py) resolves both calendars, including exceptions. “Last” means the last feasible route within this window and a maximum of two changes. Service can continue later.
 
+### Nearby stops and street map
+
+Open either stop picker and select **Stops near me**. The browser asks for location permission on demand. The picker ranks up to 60 matching stops within 3 km of your position. It respects mode and search filters. Distances are straight-line estimates. Set the departure slider to the time you expect to reach the stop. The app clears the position when the picker closes and does not send coordinates to the tile service.
+
+For street maps, use the arrival server below, or serve only the private build without TMB credentials from the repository root with
+
+```sh
+python3 -m http.server 8766 --bind 127.0.0.1 --directory web/dist-tmb
+```
+
+Open [the local map build](http://127.0.0.1:8766/) and choose **Street map**. MapLibre requests visible tiles from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), revealing the viewed area and your IP to the tile provider. Tap stops for names, zoom and pan, or fit the route again. A and B mark the endpoints. Colored segments connect calls directly and dashed links represent transfers. They are not turn-by-turn paths. If WebGL or tiles are unavailable, the diagram remains usable. Opening the HTML directly keeps the diagram only. Review the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) before deploying.
+
 ### Optional live TMB arrivals
 
 After building the private HTML, run `python3 scripts/arrivals.py` from the repository root and open [the local planner](http://127.0.0.1:8765/). The server prompts for missing credentials. Keep this process on your own machine. Stop it with Ctrl+C. Opening the HTML directly still works offline without live controls.
@@ -97,6 +109,6 @@ The fixture covers 2026–2027 with three lines, two same-station interchanges, 
 
 - Add verified pedestrian paths and display disruptions separately.
 - Benchmark route-indexed RAPTOR against the full trip scan.
-- Add a geographic view with MapLibre and publish reproducible benchmarks.
+- Use GTFS shapes for the geographic route and publish reproducible benchmarks.
 
 [Original project brief in Russian](docs/idea.ru.md) · [GTFS Schedule reference](https://gtfs.org/documentation/schedule/reference/)
