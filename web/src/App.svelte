@@ -16,6 +16,7 @@
   } from '@lucide/svelte';
   import { plan, clock } from './route.js';
   import feed from './feed.js';
+  import Recovery from './Recovery.svelte';
   import StopPicker from './StopPicker.svelte';
   import Network from './Network.svelte';
   const live = feed.live;
@@ -44,7 +45,7 @@
   let zoomed = $state(false);
   let time = $state(1410),
     buffer = $state(0),
-    earliest = $state(false);
+    choice = $state('last');
   const available = live
     ? ['metro', 'bus', 'rail'].filter((m) => Object.values(feed.modes).includes(m))
     : [];
@@ -72,7 +73,20 @@
         })
       : '—',
   );
-  let trip = $derived(earliest && result?.next ? result.next : result?.last);
+  let selected = $derived(result?.[choice] ? choice : 'last');
+  let trip = $derived(result?.[selected]);
+  let wait = $derived(trip ? Math.floor(trip.first.start) - time : 0);
+  let title = $derived(
+    selected === 'safer'
+      ? en
+        ? 'More transfer time'
+        : 'Больше времени на пересадку'
+      : selected === 'next'
+        ? en
+          ? 'Earliest arrival'
+          : 'Раннее прибытие'
+        : null,
+  );
   let end = $derived(trip?.end);
   let transfer = $derived(result?.rejected && feed.stations[result.rejected.id]);
   let unit = $derived(en ? 'min' : 'мин');
@@ -87,7 +101,7 @@
     date = firstDay;
     time = 1410;
     buffer = 0;
-    earliest = false;
+    choice = 'last';
     zoomed = false;
   }
   function swap() {
@@ -149,13 +163,14 @@
             ? en
               ? 'Too late for this trip'
               : 'Уже не успеть'
-            : en
-              ? live
-                ? 'Last departure · 20:00–04:59'
-                : 'Last departure'
-              : live
-                ? 'Последний рейс · 20:00–04:59'
-                : 'Последнее отправление'}
+            : (title ??
+              (en
+                ? live
+                  ? 'Last departure · 20:00–04:59'
+                  : 'Last departure'
+                : live
+                  ? 'Последний рейс · 20:00–04:59'
+                  : 'Последнее отправление'))}
       </div>
       <h1>
         {#if !result}{live
@@ -166,15 +181,21 @@
               ? 'Choose another date'
               : 'Выберите другую дату'}
         {:else if missed}{en ? 'You’re late by' : 'Опоздание на'}
-          <em>{duration(time - result.last.first.start)}</em>
-        {:else if !result.wait}{en ? 'Board now' : 'Пора садиться в поезд'}
-        {:else}{en ? 'You can stay' : 'Можно задержаться на'} <em>{result.wait} {unit}</em>{/if}
+          <em>{duration(time - trip.first.start)}</em>
+        {:else if !wait}{en ? 'Board now' : 'Пора садиться в поезд'}
+        {:else}{en ? 'You can stay' : 'Можно задержаться на'} <em>{wait} {unit}</em>{/if}
       </h1>
       {#if result}
         <p>
-          {en ? 'Last option from' : 'Последний вариант со станции'} <b>{feed.stations[from]}</b>
+          {selected === 'last'
+            ? en
+              ? 'Last option from'
+              : 'Последний вариант со станции'
+            : en
+              ? 'Selected trip from'
+              : 'Выбранный рейс от станции'} <b>{feed.stations[from]}</b>
           {en ? 'leaves at' : 'отправляется в'}
-          <b>{clock(result.last.first.start)}{result.last.first.start >= 1440 ? ' (+1)' : ''}</b>
+          <b>{clock(trip.first.start)}{trip.first.start >= 1440 ? ' (+1)' : ''}</b>
         </p>
       {:else}<p>
           {live
@@ -377,21 +398,51 @@
         />{/if}
       {#if trip}
         <div class="itinerary">
-          <div class="row">
+          <div class="row option-row">
             <div class="options">
-              <button class={{ selected: !earliest || missed }} onclick={() => (earliest = false)}>
-                {en ? 'Last train' : 'Последний'}
+              <button
+                aria-pressed={selected === 'last'}
+                class={{ selected: selected === 'last' }}
+                onclick={() => (choice = 'last')}
+              >
+                {en ? 'Last departure' : 'Последний'}
               </button>
               <button
+                aria-pressed={selected === 'next'}
+                class={{ selected: selected === 'next' }}
                 disabled={missed}
-                class={{ selected: earliest && !missed }}
-                onclick={() => (earliest = true)}
+                onclick={() => (choice = 'next')}
               >
-                {en ? 'Earliest arrival' : 'Раннее прибытие'}
+                {en ? 'Arrive first' : 'Раньше'}
               </button>
+              {#if result.safer}
+                <button
+                  aria-pressed={selected === 'safer'}
+                  class={{ selected: selected === 'safer' }}
+                  onclick={() => (choice = 'safer')}
+                >
+                  {en ? 'More margin' : 'С запасом'}
+                </button>
+              {/if}
             </div>
             <span class="duration"><Clock3 size={15} />{duration(end - trip.first.start)}</span>
           </div>
+          {#if result.safer && selected !== 'next'}
+            <div class="margin-note">
+              {#if selected === 'safer'}
+                {en
+                  ? 'At least 5 min spare at each transfer, or a direct ride.'
+                  : 'Прямой рейс или минимум 5 мин на каждой пересадке сверх резерва.'}
+              {:else}
+                {en ? 'More margin available at' : 'Вариант с запасом в'}
+                <b>
+                  {clock(result.safer.first.start)}{result.safer.first.start >= 1440 ? ' (+1)' : ''}
+                </b>
+                · {en ? 'arrive' : 'прибытие'}
+                {clock(result.safer.end)}{result.safer.end >= 1440 ? ' (+1)' : ''}
+              {/if}
+            </div>
+          {/if}
           <div class="journey">
             <strong>
               {clock(trip.first.start)}{#if trip.first.start >= 1440}<sup>+1</sup>{/if}
@@ -460,7 +511,7 @@
               </span>
             {:else if trip.transfers.length}
               <div class="changes">
-                {#each trip.transfers as change}
+                {#each trip.transfers as change, index}
                   <div class="change">
                     <TrainFront size={17} /><b>
                       {change.estimated ? '≈ ' : ''}{change.from !== change.id
@@ -468,8 +519,14 @@
                         : ''}{feed.stations[change.id]}
                     </b>
                     <span>{clock(change.arrival)} → {clock(change.departure)}</span>
-                    <span>{en ? 'Spare time' : 'Запас'} {duration(change.margin - buffer)}</span>
+                    <span class={{ tight: change.margin - buffer < 5 }}>
+                      {en ? 'Spare time' : 'Запас'}
+                      {duration(change.margin - buffer)}
+                    </span>
                   </div>
+                  {#key trip}
+                    <Recovery {trip} {index} {result} {en} {duration} />
+                  {/key}
                 {/each}
               </div>
             {:else}

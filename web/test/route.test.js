@@ -91,3 +91,21 @@ test('last and earliest agree with exhaustive boarding for the entire network', 
     }
   }
 });
+
+test('extra margin applies to every change and cannot require leaving in the past', () => {
+  const result = plan(feed, 'PAR', 'CIU', '2026-11-12', 1340, 1);
+  assert.ok(result.safer.first.start < result.last.first.start);
+  assert.ok(result.safer.transfers.every((change) => change.margin >= 6));
+  assert.equal(travel().safer, undefined);
+  assert.equal(travel(0, undefined, 1400).safer.first.start, 1400);
+});
+
+test('missing an early connection still permits a later train but missing the last does not', () => {
+  const result = travel(0, undefined, 1370);
+  const rescue = result.recover(result.next, 0);
+  assert.ok(rescue.first.start > result.next.transfers[0].departure);
+  assert.equal(rescue.first.stops[0], 'CAT');
+  assert.equal(rescue.first.stops.at(-1), 'MAR');
+  assert.equal(result.recover(result.last, 0), undefined);
+  assert.throws(() => result.recover(result.next, 0, 0), RangeError);
+});

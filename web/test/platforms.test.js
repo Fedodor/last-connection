@@ -93,3 +93,27 @@ test('mixed itinerary needs both modes and uses the dated evening window', () =>
   assert.equal(route('2027-01-01', ['rail']), null);
   assert.equal(route('2027-01-02', ['bus', 'rail']), null);
 });
+
+test('recovery cannot teleport across platforms, use a disabled mode or board too early', () => {
+  const feed = sample(45);
+  feed.modes = { L3: 'metro', L1: 'metro', B: 'bus' };
+  for (const [platform, departure, line] of [
+    ['x', 86510, 'L1'],
+    ['y', 86525, 'B'],
+    ['y', 86505, 'L1'],
+    ['y', 86580, 'L1'],
+  ]) {
+    feed.trips.push({
+      line,
+      service: 's',
+      calls: [
+        { id: 'X', platform, arrival: departure, departure },
+        { id: 'B', platform: 'b', arrival: departure + 300, departure: departure + 300 },
+      ],
+    });
+  }
+  const result = plan(feed, 'A', 'B', '2026-12-28', 1400, 0, ['metro']);
+  assert.equal(result.next.legs[1].entry, 'y');
+  assert.equal(result.recover(result.next, 0).first.start, 86580 / 60);
+  assert.equal(result.recover(result.next, 0, 3), undefined);
+});

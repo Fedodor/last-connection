@@ -20,8 +20,13 @@ Download the `last-connection` artifact from a [successful Checks run](https://g
 2. Walk three minutes to L1. The 00:00 train gets you to Marina at 00:15 the next day. Two minutes remain for delays.
 3. Add a three-minute buffer. Now the 23:40 option falls short by one minute. The previous option left at 23:20.
 4. Reset and change to Friday 13 November. Extra trains extend the last departure by an hour.
-
 5. Select **Try two transfers**. The second change is at Urquinaona. Arrive at 00:04, walk four minutes and take L4 at 00:10. The final arrival at Ciutadella is 00:25. Both changes leave two minutes to spare.
+
+## Compare transfer options
+
+Reset, select **Try two transfers** and move the time back to 22:50. Compare **Last departure** with **More margin**. The latter finds the latest trip with at least five minutes left at every change after walking and your chosen buffer. A direct ride also qualifies. This option appears only when the last itinerary has a tight change and a qualifying alternative is still available.
+
+Select **Arrive first** and expand **What if I miss** at a transfer. Choose how many minutes after departure you reach the boarding platform. The planner searches from that exact platform for the earliest arrival with up to two further changes. It keeps your transport filters, walking preferences and buffer. Results cover the loaded timetable only.
 
 ## How the planner works
 

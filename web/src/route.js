@@ -29,7 +29,17 @@ function activeServices(feed, date) {
 
 // A label is specific to the platform used to enter or exit an interchange.
 // The destination is grouped by station. Changing platforms requires a GTFS edge.
-function scan(feed, trips, origin, destination, time, buffer, reverse, allowWalks) {
+function scan(
+  feed,
+  trips,
+  origin,
+  destination,
+  time,
+  buffer,
+  reverse,
+  allowWalks,
+  originPlatform = null,
+) {
   const scale = feed.live ? 60 : 1;
   const better = (a, b) => (reverse ? a > b : a < b);
   const best = new Map();
@@ -77,7 +87,11 @@ function scan(feed, trips, origin, destination, time, buffer, reverse, allowWalk
         }
         if (board !== -1) continue;
         const label =
-          round === 0 ? (id === origin ? { time, legs: [] } : undefined) : ready.get(platform);
+          round === 0
+            ? id === origin && (originPlatform === null || platform === originPlatform)
+              ? { time, legs: [] }
+              : undefined
+            : ready.get(platform);
         if (label && (reverse ? arrival <= label.time : label.time <= departure)) {
           board = i;
           previous = label;
@@ -101,8 +115,8 @@ export function plan(feed, from, to, date, time, buffer, modes = null, allowWalk
   );
   const latest = (reserve) =>
     scan(feed, trips, to, from, Infinity, reserve, true, allowWalks)?.time;
-  function journey(start, reserve) {
-    const path = scan(feed, trips, from, to, start, reserve, false, allowWalks);
+  function journey(start, reserve, origin = from, platform = null) {
+    const path = scan(feed, trips, origin, to, start, reserve, false, allowWalks, platform);
     if (!path) return;
     const { legs } = path;
     const transfers = legs.slice(1).map((leg, i) => {
@@ -130,5 +144,21 @@ export function plan(feed, from, to, date, time, buffer, modes = null, allowWalk
     relaxed >= time * scale
       ? journey(relaxed, 0).transfers.find((t) => t.margin < buffer)
       : undefined;
-  return { last, next, rejected, wait: Math.floor(departure / scale) - time };
+  // For a tight final connection, also try leaving earlier with five extra
+  // minutes at every change. Do not offer an option that already departed.
+  const saferDeparture =
+    next && last.transfers.some((t) => t.margin < buffer + 5) ? latest(buffer + 5) : undefined;
+  const safer = saferDeparture >= time * scale ? journey(saferDeparture, buffer + 5) : undefined;
+
+  // Start at the actual boarding platform after the missed departure.
+  // Starting at its parent station would allow an instantaneous platform change.
+  function recover(trip, index, minutesLate = 1) {
+    if (!Number.isInteger(minutesLate) || minutesLate < 1)
+      throw new RangeError('Expected positive whole minutes');
+    const onward = trip.legs[index + 1];
+    if (!onward || index < 0) return undefined;
+    const ready = Math.round(onward.start * scale) + minutesLate * scale;
+    return journey(ready, buffer, onward.stops[0], onward.entry);
+  }
+  return { last, next, safer, recover, rejected, wait: Math.floor(departure / scale) - time };
 }

@@ -951,3 +951,30 @@ input[type='date']::-webkit-calendar-picker-indicator {
   height: 16px;
   accent-color: var(--lime);
 }
+.margin-note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #c6cdd6;
+}
+.margin-note b {
+  color: var(--lime);
+}
+.tight {
+  color: #ffc081;
+  font-weight: 720;
+}
+.option-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.options {
+  flex-wrap: wrap;
+}
+@media (max-width: 620px) {
+  .option-row .options button {
+    padding: 7px 6px;
+  }
+  .option-row .options {
+    gap: 2px;
+  }
+}
