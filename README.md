@@ -8,9 +8,9 @@
 
 **Can I stay ten more minutes and still catch my connection home?** Move the time slider, change your transfer buffer and see exactly when the last route disappears.
 
-![Screenshot of the last trip from Paral·lel to Marina via Catalunya](docs/demo.png)
+![Screenshot of the last trip from Paral·lel to Ciutadella via Catalunya and Urquinaona](docs/demo.png)
 
-**Demo only.** The 11 Barcelona station names are real. The timetable, service exceptions and walking times are invented. The map is schematic. Use the operator’s timetable for travel.
+**Demo only.** The 14 Barcelona station names are real. The timetable, service exceptions and walking times are invented. The map is schematic. Use the operator’s timetable for travel.
 
 ## Try it in 30 seconds
 
@@ -21,10 +21,12 @@ Download the `last-connection` artifact from a [successful Checks run](https://g
 3. Add a three-minute buffer. Now the 23:40 option falls short by one minute. The previous option left at 23:20.
 4. Reset and change to Friday 13 November. Extra trains extend the last departure by an hour.
 
+5. Select **Try two transfers**. The second change is at Urquinaona. Arrive at 00:04, walk four minutes and take L4 at 00:10. The final arrival at Ciutadella is 00:25. Both changes leave two minutes to spare.
+
 ## How the planner works
 
-- The [Kotlin compiler for the demo feed](src/main/kotlin/Planner.kt) reads a small [GTFS Schedule fixture](data/demo). It enumerates forward rides and pairs them at an allowed interchange when the second departure is reachable on foot.
-- The [browser planner](web/src/route.js) applies the selected service date, calendar exceptions and extra walking buffer. It chooses the latest feasible departure and the earliest available arrival separately.
+- The [Kotlin compiler for the demo feed](src/main/kotlin/Planner.kt) reads a small [GTFS Schedule fixture](data/demo). It validates ordered stop times and bundles 42 trips with service calendars and station-specific walking times. The timetable is about 13 KB before compression.
+- The [browser planner](web/src/route.js) applies the selected service date, calendar exceptions and extra walking buffer. A backward search finds the latest departure. Forward searches reconstruct the last itinerary and the earliest arrival from the requested time. Each round scans active trips once using the previous round’s best times, so one round corresponds to one train. Walking time and the selected buffer are charged at every change. The three-round cap allows two transfers.
 - Times use minutes since the start of the service day. For example, 24:15 stays at minute 1455 until display. This keeps cross-midnight comparisons in order. The slider covers 22:30 through 01:30 the following morning in Barcelona.
 - The [Svelte interface](web/src/App.svelte) and [SVG diagram](web/src/Metro.svelte) run locally. Vite embeds the index, fonts, icons and application in one HTML file. No API keys, tile requests or backend service are needed at runtime.
 
@@ -45,10 +47,10 @@ Open `web/dist/index.html` or run `npm run dev` from `web/`. Run the Maven comma
 
 ## Scope and next steps
 
-The fixture covers 2026–2027 with two lines, one same-station interchange, minute-aligned times and unrestricted boarding. Tests include all 110 ordered pairs of distinct stations. Enumerating all connections is practical at this scale. The full metro network will need a different search strategy.
+The fixture covers 2026–2027 with three lines, two same-station interchanges, minute-aligned times and unrestricted boarding. The [exhaustive test oracle](web/test/route.test.js) checks the latest departure and earliest arrival for 182 ordered station pairs across three service and buffer combinations. The search assumes uniform walking times at each interchange and scans all active trips. A full network needs indexes for affected routes and platform-specific transfer rules.
 
-- Verify data reuse terms and validate a real operator feed, including platform changes, restricted boarding and second-level times.
-- Compare a round-based route search with the small exhaustive planner on the same fixtures.
+- Check [TMB developer access](https://developer.tmb.cat/) and data reuse terms and validate a real operator feed, including platform changes, restricted boarding and second-level times.
+- Benchmark route-indexed RAPTOR against the full trip scan.
 - Add a geographic view with MapLibre and publish reproducible benchmarks.
 
 [Original project brief in Russian](docs/idea.ru.md) · [GTFS Schedule reference](https://gtfs.org/documentation/schedule/reference/)
