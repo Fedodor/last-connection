@@ -18,6 +18,7 @@
   import feed from './feed.js';
   import Arrivals from './Arrivals.svelte';
   import Recovery from './Recovery.svelte';
+  import Saved from './Saved.svelte';
   import StopPicker from './StopPicker.svelte';
   import Streets from './Streets.svelte';
   let street = $state(false),
@@ -108,6 +109,12 @@
     choice = 'last';
     zoomed = false;
     unavailable = false;
+  }
+  function useSaved(a, b) {
+    from = a;
+    to = b;
+    choice = 'last';
+    if (live) modes = [...new Set([...modes, feed.kinds[a], feed.kinds[b]])];
   }
   function swap() {
     [from, to] = [to, from];
@@ -289,6 +296,7 @@
           <ArrowDownUp size={17} />
         </button>
       </div>
+      <Saved {from} {to} {en} choose={useSaved} />
       <label class="row date">
         <span><CalendarDays size={17} />{en ? 'Date' : 'Дата'}</span>
         <span class="date-field">
@@ -428,8 +436,8 @@
                   : 'Карта недоступна. Показываем схему.'
                 : street
                   ? en
-                    ? 'Straight lines between stops'
-                    : 'Остановки соединены по прямой'
+                    ? 'Colored dashes ≈ estimated · Black = walk'
+                    : 'Цветной пунктир ≈ оценка · Чёрный — пешком'
                   : en
                     ? 'Street tiles from OpenStreetMap'
                     : 'Карта загружается из OpenStreetMap'}

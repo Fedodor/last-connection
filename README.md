@@ -28,6 +28,12 @@ Reset, select **Try two transfers** and move the time back to 22:50. Compare **L
 
 Select **Arrive first** and expand **What if I miss** at a transfer. Choose how many minutes after departure you reach the boarding platform. The planner searches from that exact platform for the earliest arrival with up to two further changes. It keeps your transport filters, walking preferences and buffer. Results cover the loaded timetable only.
 
+## Favorites
+
+Expand **Favorites** below the stops to save the origin, destination or ordered pair. Select a saved stop as either endpoint, or select a route to run a fresh search with the current date, time and transfer settings. Endpoint transport modes are enabled automatically. Use × to remove an entry.
+
+Only station IDs are stored in browser local storage. Demo and Barcelona lists are separate. Different ports, browsers and devices have separate lists. Blocked storage keeps changes in memory until reload. Entries missing from the current timetable are hidden.
+
 ## How the planner works
 
 - The [Kotlin compiler for the demo feed](src/main/kotlin/Planner.kt) reads a small [GTFS Schedule fixture](data/demo). It validates ordered stop times and bundles 42 trips with service calendars and station-specific walking times. The timetable is about 13 KB before compression.
@@ -87,7 +93,11 @@ For street maps, use the arrival server below, or serve only the private build w
 python3 -m http.server 8766 --bind 127.0.0.1 --directory web/dist-tmb
 ```
 
-Open [the local map build](http://127.0.0.1:8766/) and choose **Street map**. MapLibre requests visible tiles from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), revealing the viewed area and your IP to the tile provider. Tap stops for names, zoom and pan, or fit the route again. A and B mark the endpoints. Colored segments connect calls directly and dashed links represent transfers. They are not turn-by-turn paths. If WebGL or tiles are unavailable, the diagram remains usable. Opening the HTML directly keeps the diagram only. Review the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) before deploying.
+Open [the local map build](http://127.0.0.1:8766/) and choose **Street map**. MapLibre requests visible tiles from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), revealing the viewed area and your IP to the tile provider. Tap stops for names, zoom and pan, or fit the route again. A and B mark the endpoints. Solid lines use the operator’s GTFS shape clipped to the selected ride. Colored dashes connect stops directly when shape data is missing or fails a plausibility check. Black dots along a link indicate a walk. These are not turn-by-turn directions.
+
+The importer keeps each referenced shape once, namespaced by operator. The map projects each stop onto the nearest segment within 250 m and aligns the endpoints with stop markers. Either direction is supported. A segment shorter than 40% of the straight-line distance or longer than four times that distance plus 500 m falls back to a direct link. Loops, branches and shared station coordinates can still cause mismatches.
+
+If WebGL or tiles are unavailable, the diagram remains usable. Opening the HTML directly keeps the diagram only. Review the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) before deploying.
 
 ### Optional live TMB arrivals
 
@@ -109,6 +119,6 @@ The fixture covers 2026–2027 with three lines, two same-station interchanges, 
 
 - Add verified pedestrian paths and display disruptions separately.
 - Benchmark route-indexed RAPTOR against the full trip scan.
-- Use GTFS shapes for the geographic route and publish reproducible benchmarks.
+- Improve matching at branches and loops with GTFS shape distances when available.
 
 [Original project brief in Russian](docs/idea.ru.md) · [GTFS Schedule reference](https://gtfs.org/documentation/schedule/reference/)
