@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs';
+import { defineConfig } from 'vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+
+const notices = [
+  '@fontsource-variable/manrope/LICENSE',
+  '@fontsource-variable/jetbrains-mono/LICENSE',
+  '@lucide/svelte/LICENSE',
+  'svelte/LICENSE.md',
+]
+  .map((file) => readFileSync(new URL('./node_modules/' + file, import.meta.url), 'utf8'))
+  .join('\n');
+
+export default defineConfig({
+  plugins: [
+    svelte(),
+    viteSingleFile(),
+    {
+      name: 'include-third-party-notices',
+      transformIndexHtml(html) {
+        return html.replace('</body>', '<!--\n' + notices + '\n-->\n</body>');
+      },
+    },
+  ],
+});
