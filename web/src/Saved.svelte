@@ -2,7 +2,7 @@
   import { Star, X, ChevronDown } from '@lucide/svelte';
   import feed from './feed.js';
   import { restore } from './saved.js';
-  let { from, to, en, choose } = $props();
+  let { from, to, t, choose } = $props();
   const key = 'last-connection.saved.v1.' + (feed.live ? 'barcelona' : 'demo');
   let open = $state(false),
     temporary = $state(false);
@@ -35,37 +35,19 @@
 <div class="saved">
   <button class="summary" aria-expanded={open} onclick={() => (open = !open)}>
     <Star size={15} fill={items.length ? 'currentColor' : 'none'} />
-    {en ? 'Favorites' : 'Избранное'}{items.length ? ' · ' + items.length : ''}<ChevronDown
-      size={14}
-    />
+    {t.favorites}{items.length ? ' · ' + items.length : ''}<ChevronDown size={14} />
   </button>
   {#if open}
     <div class="actions">
       {#each [[from, to], [from], [to]] as ids, i}
         <button disabled={includes(ids)} onclick={() => change([ids, ...items])}>
           {includes(ids) ? '✓' : '+'}
-          {i === 0
-            ? en
-              ? 'Route'
-              : 'Маршрут'
-            : i === 1
-              ? en
-                ? 'Origin'
-                : 'Откуда'
-              : en
-                ? 'Destination'
-                : 'Куда'}
+          {i === 0 ? t.route : i === 1 ? t.origin : t.destination}
         </button>
       {/each}
     </div>
     <small role="status">
-      {temporary
-        ? en
-          ? 'Storage unavailable. Saved for this session only.'
-          : 'Хранилище недоступно. Только до перезагрузки.'
-        : en
-          ? 'Saved in this browser. Current date and time stay selected.'
-          : 'В этом браузере. Дата и время останутся выбранными.'}
+      {temporary ? t.temporary : t.saved}
     </small>
     <div class="entries">
       {#each items as ids, i}
@@ -91,7 +73,7 @@
                     open = false;
                   }}
                 >
-                  {en ? 'From' : 'Откуда'}
+                  {t.from}
                 </button>
                 <button
                   disabled={ids[0] === from}
@@ -100,14 +82,14 @@
                     open = false;
                   }}
                 >
-                  {en ? 'To' : 'Куда'}
+                  {t.to}
                 </button>
               </div>
             </div>
           {/if}
           <button
             class="remove"
-            aria-label={(en ? 'Remove ' : 'Удалить ') + ids.map(label).join(' → ')}
+            aria-label={t.remove + ids.map(label).join(' → ')}
             onclick={() => change(items.filter((_, index) => index !== i))}
           >
             <X size={15} />

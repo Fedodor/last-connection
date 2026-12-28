@@ -1,6 +1,6 @@
 <script>
   import feed from './feed.js';
-  let { journey, from, to, en, zoomed = $bindable(false) } = $props();
+  let { journey, from, to, t, zoomed = $bindable(false) } = $props();
   const metro = Object.keys(feed.coords).filter((id) => feed.kinds[id] === 'metro');
   const edges = new Map();
   for (const trip of feed.trips) {
@@ -143,11 +143,7 @@
       </text>
     {/each}
   </svg>
-  <button
-    class="map-button"
-    aria-label={en ? 'Toggle network view' : 'Масштаб сети'}
-    onclick={() => (zoomed = !zoomed)}
-  >
+  <button class="map-button" aria-label={t.toggleNetwork} onclick={() => (zoomed = !zoomed)}>
     {zoomed ? '+' : '−'}
   </button>
 </div>

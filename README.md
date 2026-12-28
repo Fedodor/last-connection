@@ -15,7 +15,7 @@
 
 ## Try the demo
 
-Download **last-connection** from the artifacts of a [successful Checks run](https://github.com/Fedodor/last-connection/actions/workflows/checks.yml?query=branch%3Amain), extract it and open `index.html`. GitHub requires sign-in for artifact downloads. Select **EN** in the header for English.
+Download **last-connection** from the artifacts of a [successful Checks run](https://github.com/Fedodor/last-connection/actions/workflows/checks.yml?query=branch%3Amain), extract it and open `index.html`. GitHub requires sign-in for artifact downloads. The app follows your browser’s language preferences. Choose Español, Català, English or Русский in the header to save a different preference on this device.
 
 The demo uses real station names and **fictional schedules**. It runs offline without credentials. For an example, leave the default trip set to **Paral·lel → Marina** at 23:30 on 12 November 2026.
 

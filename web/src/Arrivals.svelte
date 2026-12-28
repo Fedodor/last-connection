@@ -3,7 +3,7 @@
   import { Radio, RefreshCw } from '@lucide/svelte';
   import { boardingPoints, barcelona, spare } from './arrivals.js';
   import feed from './feed.js';
-  let { trip, date, buffer, en, duration } = $props();
+  let { trip, date, buffer, t, duration } = $props();
   let points = $derived(boardingPoints(feed, trip));
   let selected = $state(0),
     open = $state(false),
@@ -64,12 +64,12 @@
       }}
     >
       <Radio size={16} />
-      {en ? 'TMB arrivals now' : 'Прибытия TMB сейчас'}
+      {t.arrivals}
     </button>
     {#if open}
       <div class="controls">
         <select
-          aria-label={en ? 'Arrival stop' : 'Остановка прибытия'}
+          aria-label={t.arrivalStop}
           value={selected}
           onchange={(e) => {
             selected = Number(e.currentTarget.value);
@@ -78,38 +78,28 @@
         >
           {#each points as p, i}
             <option value={i}>
-              {p.line} · {p.station} · {p.transfer
-                ? en
-                  ? 'transfer'
-                  : 'пересадка'
-                : en
-                  ? 'boarding'
-                  : 'посадка'}
+              {p.line} · {p.station} · {p.transfer ? t.change : t.boarding}
             </option>
           {/each}
         </select>
-        <button disabled={loading} onclick={refresh} aria-label={en ? 'Refresh' : 'Обновить'}>
+        <button disabled={loading} onclick={refresh} aria-label={t.refresh}>
           <RefreshCw size={16} />
         </button>
       </div>
       <div aria-live="polite">
-        {#if loading}<p>{en ? 'Checking TMB…' : 'Запрашиваем данные TMB…'}</p>
+        {#if loading}<p>{t.checking}</p>
         {:else if error}<p>
-            {en
-              ? 'No connection to TMB. Schedule still available.'
-              : 'Не удалось получить прогноз TMB. Расписание доступно.'}
+            {t.connectionError}
           </p>
         {:else if data}
           {#if now >= data.updated + 60 || now < data.updated - 5}
             <p>
-              {en ? 'Forecast expired. Refresh to check again.' : 'Прогноз устарел. Обнови данные.'}
+              {t.forecastExpired}
             </p>
           {:else}
             <p>
-              {en ? 'Updated' : 'Обновлено'}
-              {barcelona(data.updated).join(' · ')} · {en
-                ? 'Barcelona time, independent of trip date'
-                : 'по Барселоне, независимо от даты поездки'}
+              {t.updated}
+              {barcelona(data.updated).join(' · ')} · {t.now}
             </p>
             {#each rows as { row, margin }}
               <div class="prediction">
@@ -117,23 +107,17 @@
                 {row[1]} → {row[2]}
                 {#if margin !== null}
                   <span class={{ tight: margin < 300 }}>
-                    {margin < 0 ? (en ? 'Short by' : 'Не хватает') : en ? 'Spare' : 'Запас'}
+                    {margin < 0 ? t.shortBy : t.spare}
                     {duration(Math.abs(margin) / 60)}
                   </span>
                 {/if}
               </div>
             {:else}<p>
-                {en
-                  ? 'No upcoming predictions for this line.'
-                  : 'Для этой линии пока нет прогнозов.'}
+                {t.noForecast}
               </p>{/each}
             <p>
-              {en
-                ? 'Check the direction. Predictions do not identify your exact trip.'
-                : 'Сверь направление. Точный рейс по прогнозу определить нельзя.'}
-              {#if point.transfer}{en
-                  ? 'Margins assume the next ride runs on schedule and include your walk and buffer.'
-                  : 'Расчёт учитывает переход и резерв. Следующий рейс считается по расписанию.'}{/if}
+              {t.checkDirection}
+              {#if point.transfer}{t.forecastHint}{/if}
             </p>
           {/if}
         {/if}

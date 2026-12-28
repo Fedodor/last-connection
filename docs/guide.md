@@ -27,7 +27,9 @@ Search by name, line or bus stop number. A bus stop has a separate ID for each d
 
 **Stops near me** requests location permission when selected. The picker ranks up to 60 matching stops within 3 km by straight-line distance. The app clears the coordinates when you close the picker. You can always search by name.
 
-The diagram works offline. On the **Street map**, tap stops to see their names. Solid lines follow operator geometry. Colored dashes mark gaps where the app connects stops directly. Black dotted links represent walks. Check station entrances and street crossings yourself. If the browser lacks WebGL or tiles cannot load, use the diagram.
+The demo uses an offline diagram. In the Barcelona build, switch to **Street map** and spread two fingers to zoom in or pinch to zoom out. At zoom level 14 and above, the map also shows stops outside your itinerary for the enabled transport modes. Tap a dot and choose **From** or **To** to recalculate the trip. Choosing the opposite role for an existing endpoint reverses the trip.
+
+The diagram works offline. Solid lines follow operator geometry. Colored dashes mark gaps where the app connects stops directly. Black dotted links represent walks. Check station entrances and street crossings yourself. If the browser lacks WebGL or tiles cannot load, use the diagram.
 
 Opening the map sends tile requests to [OpenStreetMap](https://www.openstreetmap.org/copyright). The provider sees your IP address and the area you view.
 

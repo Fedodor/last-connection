@@ -40,7 +40,7 @@ export function features(feed, legs) {
     }
     for (const id of leg.stops) stations.add(id);
   }
-  for (const id of stations) add('Point', feed.coords[id], { name: feed.stations[id] });
+  for (const id of stations) add('Point', feed.coords[id], { id, name: feed.stations[id] });
   return { type: 'FeatureCollection', features };
 }
 
@@ -81,4 +81,19 @@ function clip(path, first, last, direct) {
   for (let i = 1; i < section.length; i++) length += metres(section[i - 1], section[i]);
   if (length > direct * 4 + 500 || length < direct * 0.4) return null;
   return reverse ? section.reverse() : section;
+}
+
+// Use screen pixels for the tap radius so it stays usable at every zoom level.
+export function closestStop(features, point, project) {
+  let best = 16 * 16,
+    id = null;
+  for (const f of features) {
+    const pos = project(f.geometry.coordinates);
+    const distance = (pos.x - point.x) ** 2 + (pos.y - point.y) ** 2;
+    if (distance <= best) {
+      id = f.properties.id;
+      best = distance;
+    }
+  }
+  return id;
 }

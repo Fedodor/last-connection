@@ -1,6 +1,6 @@
 <script>
   import feed from './feed.js';
-  let { journey, from, to, en, zoomed = $bindable(false) } = $props();
+  let { journey, from, to, t, zoomed = $bindable(false) } = $props();
   const coords = {
     PAR: [119, 306, 0, 34],
     DRA: [265, 306, 14, 25],
@@ -56,11 +56,7 @@
     preserveAspectRatio="xMidYMid slice"
     viewBox={frame}
     role="img"
-    aria-label={(en ? 'Schematic route' : 'Схема маршрута') +
-      ' · ' +
-      feed.stations[from] +
-      ' — ' +
-      feed.stations[to]}
+    aria-label={t.schematic + ' · ' + feed.stations[from] + ' — ' + feed.stations[to]}
   >
     <defs>
       <pattern
@@ -199,7 +195,7 @@
   </svg>
   <button
     class="map-button"
-    aria-label={en ? 'Toggle route zoom' : 'Масштаб маршрута'}
+    aria-label={t.toggleZoom}
     aria-pressed={zoomed}
     onclick={() => (zoomed = !zoomed)}
   >

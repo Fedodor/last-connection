@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { Download, RefreshCw, WifiOff, Check, X } from '@lucide/svelte';
   import feed from './feed.js';
-  let { en } = $props();
+  let { t } = $props();
   let dialog = $state();
   let prompt = $state(null),
     ready = $state(false),
@@ -81,73 +81,41 @@
 />
 <svelte:document onvisibilitychange={check} />
 {#if visible}
-  <button
-    class="install"
-    onclick={() => dialog.showModal()}
-    aria-label={en ? 'App and offline access' : 'Приложение и офлайн-доступ'}
-  >
+  <button class="install" onclick={() => dialog.showModal()} aria-label={t.appAccess}>
     {#if waiting}<RefreshCw size={17} />{:else if !online}<WifiOff
         size={17}
       />{:else if installed}<Check size={17} />{:else}<Download size={17} />{/if}
     <span>
-      {waiting
-        ? en
-          ? 'Update'
-          : 'Обновить'
-        : !online
-          ? en
-            ? 'Offline'
-            : 'Без сети'
-          : installed
-            ? en
-              ? 'App'
-              : 'Приложение'
-            : en
-              ? 'Install'
-              : 'Установить'}
+      {waiting ? t.update : !online ? t.offline : installed ? t.app : t.install}
     </span>
   </button>
   <dialog bind:this={dialog} aria-label="Last Connection">
     <div class="row">
       <h2>Last Connection</h2>
-      <button aria-label={en ? 'Close' : 'Закрыть'} onclick={() => dialog.close()}>
+      <button aria-label={t.close} onclick={() => dialog.close()}>
         <X size={20} />
       </button>
     </div>
     <p class="status" role="status">
-      {failed
-        ? en
-          ? 'Offline storage unavailable'
-          : 'Офлайн-хранилище недоступно'
-        : ready
-          ? en
-            ? 'Ready offline'
-            : 'Доступно без сети'
-          : en
-            ? 'Saving offline copy…'
-            : 'Сохраняем офлайн-копию…'}
+      {failed ? t.storageError : ready ? t.offlineReady : t.saving}
     </p>
-    {#if feed.live}<p>{en ? 'Timetable' : 'Расписание'} · {feed.first} — {feed.last}</p>
+    {#if feed.live}<p>{t.timetable} · {feed.first} — {feed.last}</p>
       <p>
-        {en
-          ? 'Planning and the diagram work offline. Street maps, live predictions and updates need a connection.'
-          : 'Поиск и схема работают без сети. Для карты улиц, прогнозов и обновлений нужен интернет.'}
+        {t.offlineHint}
       </p>
-    {:else}<p>{en ? 'Demo with fictional departures.' : 'Демо с вымышленным расписанием.'}</p>{/if}
+    {:else}<p>{t.demoHint}</p>{/if}
     {#if waiting}<button class="action" onclick={update}>
-        {en ? 'Reload with update' : 'Обновить и перезагрузить'}
+        {t.reload}
       </button>{/if}
     {#if !installed}
       {#if prompt}<button class="action" onclick={install}>
-          {en ? 'Install app' : 'Установить приложение'}
+          {t.installApp}
         </button>
       {:else if !isSecureContext}<p>
-          {en ? 'Open over HTTPS or localhost.' : 'Открой через HTTPS или localhost.'}
+          {t.https}
         </p>
       {:else}<p>
-          {en
-            ? 'On iPhone, use Share → Add to Home Screen in Safari. On Android, open the Chrome menu and choose Install app or Add to Home screen.'
-            : 'На iPhone в Safari нажми «Поделиться» → «На экран Домой». На Android в меню Chrome выбери «Установить приложение» или «Добавить на главный экран».'}
+          {t.installGuide}
         </p>{/if}
     {/if}
   </dialog>

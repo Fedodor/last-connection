@@ -3,7 +3,7 @@
   import { nearby } from './geo.js';
   import { LocateFixed, Bus, TrainFront, TramFront, X, Search } from '@lucide/svelte';
   import feed from './feed.js';
-  let { en, from = $bindable(), to = $bindable(), modes } = $props();
+  let { t, from = $bindable(), to = $bindable(), modes } = $props();
   let dialog, input;
   let origin = $state(true),
     query = $state(''),
@@ -101,24 +101,19 @@
   <button class="stop current" onclick={() => open(start)}>
     <span class={['marker', { square: !start }]}></span>
     <span>
-      {start ? (en ? 'From' : 'Откуда') : en ? 'To' : 'Куда'} · {feed.kinds[start ? from : to] ===
-      'bus'
-        ? 'Bus #' + feed.codes[start ? from : to]
+      {start ? t.from : t.to} · {feed.kinds[start ? from : to] === 'bus'
+        ? t.bus + ' #' + feed.codes[start ? from : to]
         : feed.kinds[start ? from : to] === 'rail'
           ? 'Renfe'
-          : 'Metro'}
+          : t.metro}
     </span>
     <b>{feed.stations[start ? from : to]}</b>
   </button>
 {/each}
-<dialog
-  onclose={clearLocation}
-  bind:this={dialog}
-  aria-label={en ? 'Find a stop' : 'Поиск остановки'}
->
+<dialog onclose={clearLocation} bind:this={dialog} aria-label={t.findStop}>
   <div class="row">
-    <h2>{origin ? (en ? 'From' : 'Откуда') : en ? 'To' : 'Куда'}</h2>
-    <button aria-label={en ? 'Close' : 'Закрыть'} onclick={() => dialog.close()}>
+    <h2>{origin ? t.from : t.to}</h2>
+    <button aria-label={t.close} onclick={() => dialog.close()}>
       <X size={20} />
     </button>
   </div>
@@ -127,7 +122,7 @@
       bind:this={input}
       bind:value={query}
       type="search"
-      placeholder={en ? 'Name, stop ID or line' : 'Название, номер остановки или линия'}
+      placeholder={t.placeholder}
       onkeydown={(e) => {
         if (e.key === 'Enter' && list.length) choose(list[0].id);
       }}
@@ -136,46 +131,18 @@
   <div class="types">
     {#each ['all', ...modes] as mode}
       <button aria-pressed={kind === mode} onclick={() => (kind = mode)}>
-        {mode === 'all'
-          ? en
-            ? 'All'
-            : 'Все'
-          : mode === 'rail'
-            ? 'Renfe'
-            : mode === 'bus'
-              ? en
-                ? 'Bus'
-                : 'Автобус'
-              : en
-                ? 'Metro'
-                : 'Метро'}
+        {mode === 'all' ? t.all : mode === 'rail' ? 'Renfe' : mode === 'bus' ? t.bus : t.metro}
       </button>
     {/each}
   </div>
   <button class="locate" aria-pressed={!!position} onclick={locate}>
     <LocateFixed size={16} />
-    {locating
-      ? en
-        ? 'Locating… Cancel'
-        : 'Ищу… Отменить'
-      : position
-        ? en
-          ? 'Within 3 km · Clear'
-          : 'В радиусе 3 км · Сбросить'
-        : en
-          ? 'Stops near me'
-          : 'Остановки рядом со мной'}
+    {locating ? t.locating : position ? t.clearRadius : t.nearby}
   </button>
   <div class="hint" role="status">
-    {#if denied}{en
-        ? 'Location unavailable. Check browser permissions or search by name.'
-        : 'Геопозиция недоступна. Проверь разрешения или введи название.'}
-    {:else if position}{en
-        ? 'Straight-line distance. Allow time to reach the stop.'
-        : 'По прямой. Учти время до остановки.'}
-    {:else}{en
-        ? 'Distance is calculated on this device.'
-        : 'Расстояние вычисляется на устройстве.'}{/if}
+    {#if denied}{t.denied}
+    {:else if position}{t.straight}
+    {:else}{t.privacy}{/if}
   </div>
   {#key query + kind + Boolean(position)}
     <div class="results">
@@ -186,12 +153,12 @@
             />{:else}<TramFront size={20} />{/if}
           <div>
             {item.name}
-            {#if position}<strong> · {item.distance} {en ? 'm' : 'м'}</strong>{/if}<small>
+            {#if position}<strong> · {item.distance} {t.metres}</strong>{/if}<small>
               {feed.codes[item.id] ? '#' + feed.codes[item.id] + ' · ' : ''}{item.lines.join(' · ')}
             </small>
           </div>
         </button>
-      {:else}<p>{en ? 'No matching stops' : 'Остановок не найдено'}</p>{/each}
+      {:else}<p>{t.noStops}</p>{/each}
     </div>
   {/key}
 </dialog>
