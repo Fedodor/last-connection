@@ -52,7 +52,7 @@ Open `web/dist/index.html` or run `npm run dev` from `web/`. Run the Maven comma
 
 ## Private timetable for metro, buses and Rodalies
 
-The optional [Python importer](scripts/tmb.py) combines TMB metro and bus services with optional Renfe trains. Use Python 3.11+ with time zone data and a [TMB developer account](https://developer.tmb.cat/). Set `TMB_APP_ID` and `App_Tmb` in the importer environment only. The latter is the API key. Keep both out of client configuration, Git and shell history.
+The optional [Python importer](scripts/tmb.py) combines TMB metro and bus services with optional Renfe trains. Use Python 3.11+ with time zone data and a [TMB developer account](https://developer.tmb.cat/). Set `TMB_APP_ID` and `App_Tmb` only in the environment of the importer or local arrival server. The latter is the API key. Keep both out of client configuration, Git and shell history.
 
 From the repository root, after installing the web dependencies, run
 
@@ -76,6 +76,14 @@ Rerun the importer and web build to refresh. The [Renfe Cercanías feed](https:/
 - Search by name without accents, bus stop number or line. Each bus stop has a separate ID for its direction. Use the mode buttons to restrict intermediate rides. Endpoint modes stay enabled.
 - Try **T2B → Marina** to combine bus and metro, or **Paral·lel → Sitges** for metro and Rodalies when available. Check the destination sign on each leg. The network view projects stop coordinates and draws straight segments between calls.
 - Each evening covers 20:00 through 04:59 local time. Post-midnight services can have times like 24:15 on the selected date or 00:15 on the next calendar date. The [importer](scripts/transit.py) resolves both calendars, including exceptions. “Last” means the last feasible route within this window and a maximum of two changes. Service can continue later.
+
+### Optional live TMB arrivals
+
+After building the private HTML, run `python3 scripts/arrivals.py` from the repository root and open [the local planner](http://127.0.0.1:8765/). The server prompts for missing credentials. Keep this process on your own machine. Stop it with Ctrl+C. Opening the HTML directly still works offline without live controls.
+
+Choose **TMB arrivals now** below the itinerary. Select a boarding stop or the inbound line at a transfer. The server calls TMB iBus or iTransit for that stop on demand, reuses results for up to 20 seconds and never sends the API key to the browser. Refresh manually. Forecasts expire after 60 seconds. The board always shows current Barcelona time, even while planning a different night.
+
+At a transfer, each prediction within 15 minutes of the scheduled arrival with the same line and normalized destination gets its own comparison. The displayed spare time subtracts the forecast arrival, walking time and your buffer from the scheduled onward departure. Orange means fewer than five minutes remain. These endpoints lack a shared GTFS trip identifier, so several vehicles may qualify. Check the direction. An empty board does not imply cancellation. Route selection, onward services and Renfe remain schedule-based.
 
 ### Accuracy and coverage
 

@@ -16,6 +16,7 @@
   } from '@lucide/svelte';
   import { plan, clock } from './route.js';
   import feed from './feed.js';
+  import Arrivals from './Arrivals.svelte';
   import Recovery from './Recovery.svelte';
   import StopPicker from './StopPicker.svelte';
   import Network from './Network.svelte';
@@ -493,6 +494,9 @@
                 </div>
               {/each}
             </div>
+          {/if}
+          {#if live && location.origin === 'http://127.0.0.1:8765'}
+            {#key trip}<Arrivals {trip} {date} {buffer} {en} {duration} />{/key}
           {/if}
           <div class="explain">
             {#if missed && result.rejected}
