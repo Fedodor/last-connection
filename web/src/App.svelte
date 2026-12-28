@@ -16,8 +16,10 @@
   } from '@lucide/svelte';
   import { plan, clock } from './route.js';
   import feed from './feed.js';
+  import { evening } from './arrivals.js';
   import Arrivals from './Arrivals.svelte';
   import Recovery from './Recovery.svelte';
+  import Install from './Install.svelte';
   import Saved from './Saved.svelte';
   import StopPicker from './StopPicker.svelte';
   import Streets from './Streets.svelte';
@@ -27,7 +29,7 @@
   const live = feed.live;
   const initialFrom = live ? 'P.6660210' : 'PAR',
     initialTo = live ? 'P.6660129' : 'MAR';
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const today = evening(Date.now() / 1000);
   const firstDay = live
     ? today >= feed.first && today <= feed.last
       ? today
@@ -154,6 +156,7 @@
       </svg>Last Connection
     </div>
     <div class="city"><MapPin size={16} /> Barcelona</div>
+    <Install {en} />
     <button
       class="lang"
       onclick={() => (en = !en)}
@@ -230,6 +233,13 @@
           : 'Учебное расписание'}
     </span>
   </div>
+  {#if live && today > feed.last}
+    <p role="status" style="color:#ffc081;margin-bottom:16px">
+      {en
+        ? 'This timetable has expired. Showing past services only.'
+        : 'Срок расписания истёк. Показаны только прошедшие рейсы.'}
+    </p>
+  {/if}
   <div class="layout">
     <section class="panel controls">
       <div class="row heading">

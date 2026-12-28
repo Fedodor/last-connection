@@ -64,3 +64,9 @@ export function spare(point, [at, line, destination], date, buffer) {
     return null;
   return Math.round((t.departure - t.walk - buffer) * 60) - seconds;
 }
+
+// Service days run through 04:59 local time, including on clock-change nights.
+export function evening(seconds) {
+  const [day, clock] = barcelona(seconds);
+  return clock < '05:00:00' ? new Date(Date.parse(day) - 86400000).toISOString().slice(0, 10) : day;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardingPoints, spare, barcelona } from '../src/arrivals.js';
+import { evening, boardingPoints, spare, barcelona } from '../src/arrivals.js';
 
 const point = {
   line: 'L3',
@@ -42,4 +42,8 @@ test('use the directional bus code and the individual metro station, exclude rai
     boardingPoints(feed, trip).map((p) => p.code),
     ['45', '67', '234', '235'],
   );
+});
+test('Barcelona day rolls at 05:00 even on the autumn clock change', () => {
+  assert.equal(evening(Date.parse('2026-10-25T03:59:00Z') / 1000), '2026-10-24');
+  assert.equal(evening(Date.parse('2026-10-25T04:00:00Z') / 1000), '2026-10-25');
 });

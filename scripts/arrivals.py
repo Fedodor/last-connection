@@ -1,5 +1,6 @@
 """Loopback-only TMB arrival board for the private single-file build."""
 
+import argparse
 import json
 import os
 import re
@@ -8,8 +9,11 @@ import urllib.parse
 import urllib.request
 from email.utils import parsedate_to_datetime
 from getpass import getpass
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
+
+from refresh import release, schedule
 
 HTML = Path(__file__).resolve().parents[1] / "web/dist-tmb/index.html"
 HOST = "127.0.0.1:8765"
@@ -77,8 +81,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != HOST:
             return self.reply(403)
-        if self.path == "/":
-            return self.reply(200, self.server.html, "text/html; charset=utf-8")
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
+            return self.reply(200, self.server.release[0], "text/html; charset=utf-8")
+        if path == "/sw.js":
+            return self.reply(200, self.server.release[1], "text/javascript")
+        if path == "/manifest.webmanifest":
+            return self.reply(200, HTML.with_name(path[1:]).read_bytes(), "application/manifest+json")
+        if path in ("/icon-180.png", "/icon-192.png", "/icon-512.png"):
+            return self.reply(200, HTML.with_name(path[1:]).read_bytes(), "image/png")
         match = re.fullmatch(r"/arrivals/(bus|metro)/([0-9]{1,6})", self.path)
         if not match or self.headers.get("X-Last-Connection") != "1":
             return self.reply(404)
@@ -98,13 +109,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    html = HTML.read_bytes()
-    credentials = urllib.parse.urlencode({
-        "app_id": (os.getenv("TMB_APP_ID") or input("TMB App ID: ")).strip(),
-        "app_key": (os.getenv("App_Tmb") or getpass("TMB App key: ")).strip(),
-    })
-    with HTTPServer(("127.0.0.1", 8765), Handler) as server:
-        server.html, server.credentials, server.cache = html, credentials, {}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--refresh", action="store_true", help="Refresh private GTFS daily")
+    options = parser.parse_args()
+    app_id = (os.getenv("TMB_APP_ID") or input("TMB App ID: ")).strip()
+    key = (os.getenv("App_Tmb") or getpass("TMB App key: ")).strip()
+    with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
+        server.release = release(HTML.read_bytes(), HTML.with_name("sw.js").read_bytes())
+        server.credentials = urllib.parse.urlencode({"app_id": app_id, "app_key": key})
+        server.cache = {}
+        if options.refresh:
+            os.environ.update(TMB_APP_ID=app_id, App_Tmb=key)
+            Thread(target=schedule, args=(server, HTML), daemon=True).start()
         print(f"Open http://{HOST}/ in your browser. Ctrl+C to stop.", flush=True)
         try:
             server.serve_forever()
