@@ -1,0 +1,12 @@
+stop_id,stop_name,stop_lat,stop_lon
+PAR,Paral·lel,41.375,2.167
+DRA,Drassanes,41.377,2.176
+LIC,Liceu,41.381,2.173
+CAT,Catalunya,41.387,2.170
+PAS,Passeig de Gràcia,41.391,2.165
+DIA,Diagonal,41.396,2.160
+URG,Urgell,41.382,2.158
+UNI,Universitat,41.385,2.164
+URQ,Urquinaona,41.389,2.173
+ARC,Arc de Triomf,41.392,2.181
+MAR,Marina,41.395,2.188

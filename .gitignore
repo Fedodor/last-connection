@@ -1,0 +1,8 @@
+target/
+web/node_modules/
+web/dist/
+web/src/timetable.json
+.idea/
+*.iml
+.DS_Store
+.env*
