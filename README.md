@@ -56,6 +56,20 @@ npm run build
 
 Open `web/dist/index.html` or run `npm run dev` from `web/`. Run the Maven command again after editing the timetable. The generated `web/src/timetable.json` stays out of Git.
 
+## Install and use offline
+
+Serve the entire production directory from HTTPS or loopback. For example, from the repository root run `python3 -m http.server 8766 --bind 127.0.0.1 --directory web/dist` and open [the local demo](http://127.0.0.1:8766/). Opening the HTML directly runs the standalone planner without service worker installation.
+
+1. Open the download button in the header and wait for **Ready offline**. On Android use the install prompt or Chrome menu. On iPhone open the HTTPS site in Safari and choose **Share → Add to Home Screen**. A desktop loopback address works only on that computer.
+2. Open the installed app online once. The service worker saves the planner, bundled timetable, manifest and icons for this scope. Routing, the diagram and favorites work offline while the browser retains storage. The cache excludes forecasts and map tiles.
+3. The app checks for new builds when it opens, returns to the foreground or reconnects, and hourly while visible. Use **Update** to reload immediately or close all app windows to activate the waiting release. A failed installation leaves the active release available. Device storage limits and private browsing may affect persistence.
+
+### Publish the demo
+
+For GitHub Pages, select **GitHub Actions** as the Pages source in repository settings. Run **Checks** manually on `main` and enable **Publish the synthetic timetable to GitHub Pages**. Pushes and pull requests only run verification. The workflow validates the contents of `web/dist/` before upload. For another static HTTPS host, deploy that whole directory without rewriting the files. Keep `sw.js` revalidatable. The worker verifies the HTML digest before activating a release.
+
+The public build uses the fictional feed. Keep `web/dist-tmb/` and the loopback arrival server private. Do not copy credentials into a static host or GitHub Pages.
+
 ## Private timetable for metro, buses and Rodalies
 
 The optional [Python importer](scripts/tmb.py) combines TMB metro and bus services with optional Renfe trains. Use Python 3.11+ with time zone data and a [TMB developer account](https://developer.tmb.cat/). Set `TMB_APP_ID` and `App_Tmb` only in the environment of the importer or local arrival server. The latter is the API key. Keep both out of client configuration, Git and shell history.
@@ -76,6 +90,12 @@ python3 scripts/tmb.py --zip /path/to/tmb.zip --renfe /path/to/renfe.zip --days 
 ```
 
 Rerun the importer and web build to refresh. The [Renfe Cercanías feed](https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip) is fetched separately without TMB credentials. Generated JSON and private HTML are ignored by Git. Check both operators’ reuse terms before distributing either. Public CI builds only the synthetic timetable.
+
+### Automatic seven-night refresh
+
+Run `python3 scripts/arrivals.py --refresh` from the repository root. This enables background imports while the server is running. It needs Python 3.11+ and the Europe/Madrid time zone database. On systems without that database, install `tzdata` with `python -m pip install tzdata`. The process checks at startup and hourly, downloading a new week once the service date changes at 05:00 in Barcelona. Renfe is refreshed only if already present. The browser checks the server for the new version independently. No GTFS download runs in the phone or the public demo.
+
+The importer validates coverage and transport modes before replacing the embedded snapshot in `web/dist-tmb/index.html`. If an operator is unavailable, the server retries in an hour. The planner flags an expired week. The source JSON remains the manual build input, so rerun the importer before rebuilding with Vite. Omit `--refresh` to keep a fixed timetable.
 
 ### Exploring the private build
 

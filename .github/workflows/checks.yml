@@ -1,5 +1,13 @@
 name: Checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_demo:
+        description: Publish the synthetic timetable to GitHub Pages
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -30,8 +38,28 @@ jobs:
           npm run check
           npm test
           npm run build
+          node verify-public.js
       - uses: actions/upload-artifact@v4
         with:
           name: last-connection
-          path: web/dist/index.html
+          path: web/dist/
           if-no-files-found: error
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_demo && github.ref == 'refs/heads/main'
+        with:
+          path: web/dist/
+
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_demo && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
