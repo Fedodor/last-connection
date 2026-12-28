@@ -757,3 +757,92 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 15px;
   }
 }
+.notice {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--dim);
+  grid-column: 1/-1;
+}
+.live .track b {
+  color: white;
+  text-shadow: 0 1px 3px #000b;
+}
+.live .journey {
+  gap: 7px;
+}
+.live .journey strong {
+  font-size: 19px;
+}
+.live .walk {
+  font-size: 12px;
+}
+.live .change {
+  grid-template-columns: 16px 1fr auto auto;
+  gap: 14px;
+}
+.live .change span {
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .live .journey {
+    flex-wrap: wrap;
+  }
+  .live .journey strong {
+    order: -1;
+    width: 49%;
+    font-size: 16px;
+  }
+  .live .journey strong:last-child {
+    text-align: right;
+    margin-left: auto;
+  }
+  .live .change {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+  }
+  .live .change b {
+    width: 100%;
+  }
+  .live .change svg {
+    display: none;
+  }
+  .live .walk svg {
+    display: none;
+  }
+  .live .walk {
+    font-size: 10px;
+  }
+  .live .journey strong {
+    width: 47%;
+  }
+}
+.live .walk {
+  white-space: normal;
+  text-align: center;
+  max-width: 76px;
+}
+.live .journey {
+  flex-wrap: wrap;
+}
+.live .change {
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+}
+.live .change b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .live .walk {
+    max-width: 42px;
+  }
+  .live .duration {
+    font-size: 10px;
+    gap: 2px;
+  }
+  .live .duration svg {
+    display: none;
+  }
+  .live .options button {
+    padding: 5px;
+  }
+}

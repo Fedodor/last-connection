@@ -2,7 +2,13 @@ const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 
 
 export function clock(minute) {
   const pad = (n) => String(n).padStart(2, '0');
-  return pad(Math.floor(minute / 60) % 24) + ':' + pad(minute % 60);
+  const seconds = Math.round(minute * 60);
+  return (
+    pad(Math.floor(seconds / 3600) % 24) +
+    ':' +
+    pad(Math.floor(seconds / 60) % 60) +
+    (seconds % 60 ? ':' + pad(seconds % 60) : '')
+  );
 }
 
 function activeServices(feed, date) {
@@ -21,74 +27,99 @@ function activeServices(feed, date) {
   return services;
 }
 
-// Each round boards one more train. Read only the previous round so input
-// order cannot create an extra transfer. Walk times depend only on the stop.
-function scan(trips, walks, origin, destination, time, buffer, reverse = false) {
-  let best = new Map([[origin, { time, legs: [] }]]);
+// A label is specific to the platform used to enter or exit an interchange.
+// The destination is grouped by station. Changing platforms requires a GTFS edge.
+function scan(feed, trips, origin, destination, time, buffer, reverse = false) {
+  const scale = feed.live ? 60 : 1;
   const better = (a, b) => (reverse ? a > b : a < b);
+  const best = new Map();
+  let answer;
   for (let round = 0; round < 3; round++) {
-    const next = new Map(best);
+    const ready = new Map();
+    for (const [platform, label] of best) {
+      const add = (other, seconds) => {
+        const at = label.time + (reverse ? -1 : 1) * (seconds + buffer * scale);
+        if (!ready.has(other) || better(at, ready.get(other).time))
+          ready.set(other, { time: at, legs: label.legs });
+      };
+      if (feed.live) {
+        for (const edge of (reverse ? feed.incoming : feed.edges)[platform] ?? [])
+          add(edge.to, edge.seconds);
+      } else if (feed.walks[platform] !== undefined) add(platform, feed.walks[platform]);
+    }
     let improved = false;
     for (const { line, calls } of trips) {
       const step = reverse ? -1 : 1;
       let board = -1,
         previous;
       for (let i = reverse ? calls.length - 1 : 0; i >= 0 && i < calls.length; i += step) {
-        const { id, arrival, departure } = calls[i];
+        const { id, arrival, departure, platform = id } = calls[i];
         const at = reverse ? departure : arrival;
-        if (board !== -1 && (!next.has(id) || better(at, next.get(id).time))) {
+        if (board !== -1 && (!best.has(platform) || better(at, best.get(platform).time))) {
           const legs = reverse
             ? []
             : [
                 ...previous.legs,
                 {
                   line,
-                  start: calls[board].departure,
-                  end: arrival,
+                  start: calls[board].departure / scale,
+                  end: arrival / scale,
+                  entry: calls[board].platform ?? calls[board].id,
+                  exit: platform,
                   stops: calls.slice(board, i + 1).map((call) => call.id),
                 },
               ];
-          next.set(id, { time: at, legs });
+          const label = { time: at, legs };
+          best.set(platform, label);
+          if (id === destination && (!answer || better(at, answer.time))) answer = label;
           improved = true;
         }
-        const label = best.get(id);
-        if (board !== -1 || !label || (id !== origin && walks[id] === undefined)) continue;
-        const change = id === origin ? 0 : walks[id] + buffer;
-        if (reverse ? arrival + change <= label.time : label.time + change <= departure) {
+        if (board !== -1) continue;
+        const label =
+          round === 0 ? (id === origin ? { time, legs: [] } : undefined) : ready.get(platform);
+        if (label && (reverse ? arrival <= label.time : label.time <= departure)) {
           board = i;
           previous = label;
         }
       }
     }
-    best = next;
     if (!improved) break;
   }
-  return best.get(destination);
+  return answer;
 }
 
 export function plan(feed, from, to, date, time, buffer) {
-  if (from === to) return null;
+  if (from === to || (feed.live && (date < feed.first || date > feed.last))) return null;
+  const scale = feed.live ? 60 : 1;
   const services = activeServices(feed, date);
-  const trips = feed.trips.filter((trip) => services.has(trip.service));
-  const latest = (reserve) => scan(trips, feed.walks, to, from, Infinity, reserve, true)?.time;
+  const trips = feed.trips.filter((t) => services.has(t.service));
+  const latest = (reserve) => scan(feed, trips, to, from, Infinity, reserve, true)?.time;
   function journey(start, reserve) {
-    const path = scan(trips, feed.walks, from, to, start, reserve);
+    const path = scan(feed, trips, from, to, start, reserve);
     if (!path) return;
     const { legs } = path;
     const transfers = legs.slice(1).map((leg, i) => {
       const id = leg.stops[0],
-        walk = feed.walks[id],
-        arrival = legs[i].end;
-      return { id, walk, arrival, departure: leg.start, margin: leg.start - arrival - walk };
+        walk = feed.live ? feed.walks[legs[i].exit][leg.entry] / 60 : feed.walks[id];
+      const arrival = legs[i].end;
+      return {
+        id,
+        walk,
+        arrival,
+        departure: leg.start,
+        margin: Math.round((leg.start - arrival - walk) * 60) / 60,
+      };
     });
-    return { legs, transfers, first: legs[0], end: path.time };
+    return { legs, transfers, first: legs[0], end: path.time / scale };
   }
   const departure = latest(buffer);
   if (departure === undefined) return null;
   const last = journey(departure, buffer);
-  const next = time <= departure ? journey(time, buffer) : undefined;
+  const next = time * scale <= departure ? journey(time * scale, buffer) : undefined;
   const relaxed = buffer && !next ? latest(0) : undefined;
   const rejected =
-    relaxed >= time ? journey(relaxed, 0).transfers.find((t) => t.margin < buffer) : undefined;
-  return { last, next, rejected, wait: departure - time };
+    relaxed >= time * scale
+      ? journey(relaxed, 0).transfers.find((t) => t.margin < buffer)
+      : undefined;
+  return { last, next, rejected, wait: Math.floor(departure / scale) - time };
 }

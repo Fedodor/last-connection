@@ -6,3 +6,6 @@ web/src/timetable.json
 *.iml
 .DS_Store
 .env*
+web/src/tmb.local.json
+web/dist-tmb/
+__pycache__/

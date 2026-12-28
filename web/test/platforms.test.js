@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prepare } from '../src/load.js';
+import { clock, plan } from '../src/route.js';
+
+function sample(gap, walks = { x: { y: 45 } }) {
+  return prepare({
+    first: '2026-12-28',
+    last: '2026-12-28',
+    calendar: {},
+    exceptions: [{ date: '20261228', service_id: 's', exception_type: '1' }],
+    parents: { a: 'A', x: 'X', y: 'X', b: 'B' },
+    walks,
+    packed: [
+      [
+        'L3',
+        's',
+        [
+          ['a', 86000, 86001],
+          ['x', 86401, 86403],
+        ],
+      ],
+      [
+        'L1',
+        's',
+        [
+          ['y', 86401 + gap, 86401 + gap],
+          ['b', 86700, 86705],
+        ],
+      ],
+    ],
+  });
+}
+const search = (feed, buffer = 0) => plan(feed, 'A', 'B', '2026-12-28', 1400, buffer);
+
+test('one second can decide a platform change across midnight', () => {
+  assert.equal(search(sample(44)), null);
+  const exact = search(sample(45));
+  assert.equal(exact.next.transfers[0].margin, 0);
+  assert.equal(clock(exact.last.first.start), '23:53:21');
+  assert.equal(clock(exact.last.end), '00:05');
+  assert.equal(search(sample(104), 1), null);
+  assert.ok(search(sample(105), 1).next);
+});
+test('a shared parent never implies a transfer and edges are directional', () => {
+  assert.equal(search(sample(90, {})), null);
+  assert.equal(search(sample(90, { y: { x: 45 } })), null);
+  assert.ok(plan(sample(44), 'X', 'B', '2026-12-28', 1400, 0).next);
+  assert.equal(plan(sample(45), 'A', 'B', '2026-12-29', 1400, 0), null);
+});

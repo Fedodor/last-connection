@@ -15,13 +15,31 @@
     ArrowUpRight,
   } from '@lucide/svelte';
   import { plan, clock } from './route.js';
-  import feed from './timetable.json';
+  import feed from './feed.js';
+  import Network from './Network.svelte';
+  const live = feed.live;
+  const initialFrom = live ? 'P.6660210' : 'PAR',
+    initialTo = live ? 'P.6660129' : 'MAR';
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const firstDay = live
+    ? today >= feed.first && today <= feed.last
+      ? today
+      : feed.first
+    : '2026-11-12';
+  function duration(n) {
+    const sec = Math.round(n * 60);
+    const m = Math.floor(sec / 60),
+      r = sec % 60;
+    return [m || !r ? m + ' ' + unit : '', r ? r + (en ? ' s' : ' с') : '']
+      .filter(Boolean)
+      .join(' ');
+  }
   import Metro from './Metro.svelte';
 
   let en = $state(false);
-  let from = $state('PAR'),
-    to = $state('MAR'),
-    date = $state('2026-11-12');
+  let from = $state(initialFrom),
+    to = $state(initialTo),
+    date = $state(firstDay);
   let zoomed = $state(false);
   let time = $state(1410),
     buffer = $state(0),
@@ -44,12 +62,12 @@
   let transfer = $derived(result?.rejected && feed.stations[result.rejected.id]);
   let unit = $derived(en ? 'min' : 'мин');
   const start = 1350,
-    finish = 1530;
+    finish = live ? 1740 : 1530;
   const stations = Object.entries(feed.stations).sort((a, b) => a[1].localeCompare(b[1]));
   function reset() {
-    from = 'PAR';
-    to = 'MAR';
-    date = '2026-11-12';
+    from = initialFrom;
+    to = initialTo;
+    date = firstDay;
     time = 1410;
     buffer = 0;
     earliest = false;
@@ -66,7 +84,7 @@
 <svelte:head>
   <meta
     name="description"
-    content="How late can you stay? Explore a fictional Barcelona metro timetable in Last Connection."
+    content="How late can you stay? Explore a Barcelona metro timetable in Last Connection."
   />
 </svelte:head>
 <header>
@@ -102,7 +120,7 @@
     </button>
   </div>
 </header>
-<main class="wrap">
+<main class={['wrap', { live }]}>
   <div class={['headline', { missed }]}>
     <div aria-live="polite">
       <div class="eyebrow">
@@ -115,12 +133,23 @@
               ? 'Too late for this trip'
               : 'Уже не успеть'
             : en
-              ? 'Last departure'
-              : 'Последнее отправление'}
+              ? live
+                ? 'Last departure · service day'
+                : 'Last departure'
+              : live
+                ? 'Последний рейс за день движения'
+                : 'Последнее отправление'}
       </div>
       <h1>
-        {#if !result}{en ? 'Choose another date' : 'Выберите другую дату'}
-        {:else if missed}{en ? 'You’re late by' : 'Опоздание на'} <em>{-result.wait} {unit}</em>
+        {#if !result}{live
+            ? en
+              ? 'No route found'
+              : 'Маршрут не найден'
+            : en
+              ? 'Choose another date'
+              : 'Выберите другую дату'}
+        {:else if missed}{en ? 'You’re late by' : 'Опоздание на'}
+          <em>{duration(time - result.last.first.start)}</em>
         {:else if !result.wait}{en ? 'Board now' : 'Пора садиться в поезд'}
         {:else}{en ? 'You can stay' : 'Можно задержаться на'} <em>{result.wait} {unit}</em>{/if}
       </h1>
@@ -131,10 +160,22 @@
           <b>{clock(result.last.first.start)}{result.last.first.start >= 1440 ? ' (+1)' : ''}</b>
         </p>
       {:else}<p>
-          {en ? 'Select a service date in 2026 or 2027.' : 'Выберите дату в 2026 или 2027 году.'}
+          {live
+            ? en
+              ? 'No itinerary found for this service date within two transfers.'
+              : 'На эту дату путь с двумя пересадками или меньше не найден.'
+            : en
+              ? 'Select a service date in 2026 or 2027.'
+              : 'Выберите дату в 2026 или 2027 году.'}
         </p>{/if}
     </div>
-    <span class="demo"><Info size={15} />{en ? 'Simulated timetable' : 'Учебное расписание'}</span>
+    <span class="demo">
+      <Info size={15} />{live
+        ? 'TMB · GTFS · ' + feed.first + ' — ' + feed.last
+        : en
+          ? 'Simulated timetable'
+          : 'Учебное расписание'}
+    </span>
   </div>
   <div class="layout">
     <section class="panel controls">
@@ -176,8 +217,8 @@
           {serviceDate}<ChevronDown size={14} />
           <input
             type="date"
-            min="2026-01-01"
-            max="2027-12-31"
+            min={live ? feed.first : '2026-01-01'}
+            max={live ? feed.last : '2027-12-31'}
             bind:value={date}
             aria-label={en ? 'Date' : 'Дата'}
           />
@@ -199,7 +240,9 @@
           aria-valuetext={clock(time)}
           style={'--progress:' + ((time - start) / (finish - start)) * 100 + '%'}
         />
-        <div class="row ticks"><span>22:30</span><span>00:00</span><span>01:30</span></div>
+        <div class="row ticks">
+          <span>22:30</span><span>{clock((start + finish) / 2)}</span><span>{clock(finish)}</span>
+        </div>
         <div class="steps">
           {#each [-10, 5, 10, 15] as step}
             <button
@@ -217,7 +260,7 @@
         <div class="counter">
           <button
             aria-label={en ? 'Less buffer' : 'Уменьшить резерв'}
-            disabled={!buffer || !trip?.transfers.length}
+            disabled={!buffer || (trip && !trip.transfers.length)}
             onclick={() => buffer--}
           >
             <Minus size={16} />
@@ -241,20 +284,32 @@
             ? 'Applies only to transfers.'
             : 'Учитывается только при пересадке.'}
       </small>
-      <button
-        class="example"
-        onclick={() => {
-          reset();
-          to = 'CIU';
-        }}
-      >
-        <TrainFront size={16} />{en ? 'Try two transfers' : 'Пример с двумя пересадками'}<ArrowRight
-          size={16}
-        />
-      </button>
+      {#if live}
+        <div class="notice">
+          {en
+            ? 'Up to two transfers. +1 means the next day. Overnight service may continue on the next timetable.'
+            : 'До двух пересадок. +1 означает следующие сутки. Ночью движение может продолжаться по расписанию следующего дня.'}
+        </div>
+      {:else}<button
+          class="example"
+          onclick={() => {
+            reset();
+            to = 'CIU';
+          }}
+        >
+          <TrainFront size={16} />{en
+            ? 'Try two transfers'
+            : 'Пример с двумя пересадками'}<ArrowRight size={16} />
+        </button>{/if}
     </section>
     <section class={['panel route', { missed }]}>
-      <Metro journey={trip} {from} {to} {en} bind:zoomed />
+      {#if live}<Network journey={trip} {from} {to} {en} bind:zoomed />{:else}<Metro
+          journey={trip}
+          {from}
+          {to}
+          {en}
+          bind:zoomed
+        />{/if}
       {#if trip}
         <div class="itinerary">
           <div class="row">
@@ -270,7 +325,7 @@
                 {en ? 'Earliest arrival' : 'Раннее прибытие'}
               </button>
             </div>
-            <span class="duration"><Clock3 size={15} />{end - trip.first.start} {unit}</span>
+            <span class="duration"><Clock3 size={15} />{duration(end - trip.first.start)}</span>
           </div>
           <div class="journey">
             <strong>
@@ -279,8 +334,7 @@
             {#each trip.legs as leg, i}
               {#if i}
                 <span class="walk">
-                  <Footprints size={16} />{trip.transfers[i - 1].walk}
-                  {unit}
+                  <Footprints size={16} />{duration(trip.transfers[i - 1].walk)}
                 </span>
               {/if}
               <span class="track" style={'--line:' + feed.lines[leg.line]}><b>{leg.line}</b></span>
@@ -298,8 +352,7 @@
                 {en
                   ? `Transfer at ${transfer} is short by`
                   : `На пересадку на ${transfer} не хватает`}
-                {buffer - result.rejected.margin}
-                {unit}
+                {duration(buffer - result.rejected.margin)}
                 {en ? 'with your buffer.' : 'с учётом резерва.'}
               </span>
             {:else if missed}
@@ -314,7 +367,7 @@
                   <div class="change">
                     <TrainFront size={17} /><b>{feed.stations[change.id]}</b>
                     <span>{clock(change.arrival)} → {clock(change.departure)}</span>
-                    <span>{en ? 'Spare time' : 'Запас'} {change.margin - buffer} {unit}</span>
+                    <span>{en ? 'Spare time' : 'Запас'} {duration(change.margin - buffer)}</span>
                   </div>
                 {/each}
               </div>
@@ -328,9 +381,13 @@
   </div>
   <footer>
     <span>
-      {en
-        ? 'Fictional times · Not for travel · Barcelona local time'
-        : 'Время вымышленное · Не для реальных поездок · Время Барселоны'}
+      {live
+        ? en
+          ? 'Source: TMB · Barcelona time · Service day only, no live disruptions.'
+          : 'Источник — TMB · Время Барселоны · Один день движения, без оперативных изменений.'
+        : en
+          ? 'Fictional times · Not for travel · Barcelona local time'
+          : 'Время вымышленное · Не для реальных поездок · Время Барселоны'}
     </span>
     <a target="_blank" rel="noreferrer" href="https://github.com/Fedodor/last-connection">
       GitHub <ArrowUpRight size={15} />

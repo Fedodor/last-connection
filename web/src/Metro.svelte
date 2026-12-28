@@ -1,5 +1,5 @@
 <script>
-  import feed from './timetable.json';
+  import feed from './feed.js';
   let { journey, from, to, en, zoomed = $bindable(false) } = $props();
   const coords = {
     PAR: [119, 306, 0, 34],

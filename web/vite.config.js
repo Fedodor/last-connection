@@ -13,6 +13,10 @@ const notices = [
   .join('\n');
 
 export default defineConfig({
+  resolve: {
+    alias: process.env.TMB_BUILD === '1' ? { './timetable.json': './tmb.local.json' } : {},
+  },
+  build: { outDir: process.env.TMB_BUILD === '1' ? 'dist-tmb' : 'dist' },
   plugins: [
     svelte(),
     viteSingleFile(),

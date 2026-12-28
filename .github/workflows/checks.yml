@@ -19,6 +19,8 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Test the TMB importer with synthetic data
+        run: python3 -m unittest discover -s scripts
       - name: Test and compile the timetable
         run: mvn -B -ntp clean test exec:java
       - name: Check, test and build the web app
