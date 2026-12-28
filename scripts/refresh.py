@@ -43,20 +43,28 @@ def refresh(path, today, force=False):
     before, old, after = parts(path.read_bytes())
     if not force and old["first"] >= today.isoformat():
         return False
-    rail = "rail" in old["modes"].values()
-    with ZipFile(download()) as archive:
-        data = compile_feed(archive, today, 7, download_renfe() if rail else None)
-    if not set(old["modes"].values()) <= set(data["modes"].values()):
-        raise ValueError("Missing transport mode")
-    if not {"P.6660210", "P.6660129"} <= data["stations"].keys():
-        raise ValueError("Missing default stops")
-    payload = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c").encode()
-    html = before + payload + after
+    data = import_week(today, set(old["modes"].values()))
+    html = before + encode_feed(data) + after
     worker = path.with_name("sw.js")
     _, script = release(html, worker.read_bytes())
     replace(path, html)
     replace(worker, script)
     return True
+
+
+def import_week(today, modes):
+    rail = "rail" in modes
+    with ZipFile(download()) as archive:
+        data = compile_feed(archive, today, 7, download_renfe() if rail else None)
+    if not modes <= set(data["modes"].values()):
+        raise ValueError("Missing transport mode")
+    if not {"P.6660210", "P.6660129"} <= data["stations"].keys():
+        raise ValueError("Missing default stops")
+    return data
+
+
+def encode_feed(data):
+    return json.dumps(data, separators=(",", ":")).replace("<", "\\u003c").encode()
 
 
 def service_day(local):

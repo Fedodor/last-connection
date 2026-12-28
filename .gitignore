@@ -9,3 +9,7 @@ web/src/timetable.json
 web/src/tmb.local.json
 web/dist-tmb/
 __pycache__/
+web/dist-server/
+private/
+vendor/
+last-connection-server.zip

@@ -78,8 +78,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def allowed(self):
+        return self.headers.get_all("Host") == [HOST]
+
     def do_GET(self):
-        if self.headers.get("Host") != HOST:
+        if not self.allowed():
             return self.reply(403)
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
@@ -87,10 +90,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/sw.js":
             return self.reply(200, self.server.release[1], "text/javascript")
         if path == "/manifest.webmanifest":
-            return self.reply(200, HTML.with_name(path[1:]).read_bytes(), "application/manifest+json")
+            return self.reply(200, self.server.assets.joinpath(path[1:]).read_bytes(), "application/manifest+json")
         if path in ("/icon-180.png", "/icon-192.png", "/icon-512.png"):
-            return self.reply(200, HTML.with_name(path[1:]).read_bytes(), "image/png")
-        match = re.fullmatch(r"/arrivals/(bus|metro)/([0-9]{1,6})", self.path)
+            return self.reply(200, self.server.assets.joinpath(path[1:]).read_bytes(), "image/png")
+        match = re.fullmatch(r"/(?:api/v1/)?arrivals/(bus|metro)/([0-9]{1,6})", self.path)
         if not match or self.headers.get("X-Last-Connection") != "1":
             return self.reply(404)
         key = match.groups()
@@ -115,6 +118,7 @@ if __name__ == "__main__":
     app_id = (os.getenv("TMB_APP_ID") or input("TMB App ID: ")).strip()
     key = (os.getenv("App_Tmb") or getpass("TMB App key: ")).strip()
     with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
+        server.assets = HTML.parent
         server.release = release(HTML.read_bytes(), HTML.with_name("sw.js").read_bytes())
         server.credentials = urllib.parse.urlencode({"app_id": app_id, "app_key": key})
         server.cache = {}

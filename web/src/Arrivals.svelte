@@ -31,7 +31,7 @@
     controller = new AbortController();
     const { signal } = controller;
     try {
-      const response = await fetch('/arrivals/' + point.mode + '/' + point.code, {
+      const response = await fetch('/api/v1/arrivals/' + point.mode + '/' + point.code, {
         headers: { 'X-Last-Connection': '1' },
         signal,
       });

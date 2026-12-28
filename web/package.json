@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "node --test",
     "check": "svelte-check",
+    "build:server": "TMB_BUILD=1 SERVER_BUILD=1 vite build",
     "build:tmb": "TMB_BUILD=1 vite build"
   },
   "devDependencies": {

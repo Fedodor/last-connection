@@ -565,7 +565,7 @@
               {/each}
             </div>
           {/if}
-          {#if live && location.origin === 'http://127.0.0.1:8765'}
+          {#if live && (location.origin === 'http://127.0.0.1:8765' || (feed.arrivals && location.protocol === 'https:'))}
             {#key trip}<Arrivals {trip} {date} {buffer} {en} {duration} />{/key}
           {/if}
           <div class="explain">

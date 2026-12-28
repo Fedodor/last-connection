@@ -1,0 +1,48 @@
+services:
+  planner:
+    image: python:3.12-alpine
+    command: ["python", "-B", "/app/scripts/server.py"]
+    user: "${LC_UID:?set LC_UID}:${LC_GID:?set LC_GID}"
+    environment:
+      LC_CONTAINER: "1"
+      PYTHONPATH: /app/vendor
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./vendor:/app/vendor:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+      - ./scripts:/app/scripts:ro
+      - ./web/dist-server:/app/web/dist-server:ro
+      - ./private:/app/private
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 3m
+
+  https:
+    profiles: [https]
+    image: caddy:2-alpine
+    environment:
+      LC_PUBLIC_HOST: "${LC_PUBLIC_HOST:-localhost}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    depends_on:
+      planner:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  certificates:
+  caddy_config:

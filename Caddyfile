@@ -1,0 +1,6 @@
+{$LC_PUBLIC_HOST} {
+	encode gzip
+	reverse_proxy planner:8765 {
+		header_up -Tailscale-User-Login
+	}
+}

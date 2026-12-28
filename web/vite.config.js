@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
+const server = process.env.SERVER_BUILD === '1';
 const notices = [
   '@fontsource-variable/manrope/LICENSE',
   '@fontsource-variable/jetbrains-mono/LICENSE',
@@ -20,7 +21,7 @@ export default defineConfig({
   resolve: {
     alias: process.env.TMB_BUILD === '1' ? { './timetable.json': './private-feed.js' } : {},
   },
-  build: { outDir: process.env.TMB_BUILD === '1' ? 'dist-tmb' : 'dist' },
+  build: { outDir: server ? 'dist-server' : process.env.TMB_BUILD === '1' ? 'dist-tmb' : 'dist' },
   plugins: [
     svelte(),
     viteSingleFile(),
@@ -28,7 +29,9 @@ export default defineConfig({
       name: 'include-third-party-notices',
       transformIndexHtml(html) {
         if (process.env.TMB_BUILD === '1') {
-          const data = readFileSync('src/tmb.local.json', 'utf8').replaceAll('<', '\\u003c');
+          const data = server
+            ? '{}'
+            : readFileSync('src/tmb.local.json', 'utf8').replaceAll('<', '\\u003c');
           html = html.replace(
             '<body>',
             () => '<body><script id="private-feed" type="application/json">' + data + '</script>',
