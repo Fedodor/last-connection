@@ -29,7 +29,7 @@ function activeServices(feed, date) {
 
 // A label is specific to the platform used to enter or exit an interchange.
 // The destination is grouped by station. Changing platforms requires a GTFS edge.
-function scan(feed, trips, origin, destination, time, buffer, reverse = false) {
+function scan(feed, trips, origin, destination, time, buffer, reverse, allowWalks) {
   const scale = feed.live ? 60 : 1;
   const better = (a, b) => (reverse ? a > b : a < b);
   const best = new Map();
@@ -44,11 +44,11 @@ function scan(feed, trips, origin, destination, time, buffer, reverse = false) {
       };
       if (feed.live) {
         for (const edge of (reverse ? feed.incoming : feed.edges)[platform] ?? [])
-          add(edge.to, edge.seconds);
+          if (allowWalks || !edge.estimated) add(edge.to, edge.seconds);
       } else if (feed.walks[platform] !== undefined) add(platform, feed.walks[platform]);
     }
     let improved = false;
-    for (const { line, calls } of trips) {
+    for (const { line, calls, headsign } of trips) {
       const step = reverse ? -1 : 1;
       let board = -1,
         previous;
@@ -62,6 +62,7 @@ function scan(feed, trips, origin, destination, time, buffer, reverse = false) {
                 ...previous.legs,
                 {
                   line,
+                  headsign,
                   start: calls[board].departure / scale,
                   end: arrival / scale,
                   entry: calls[board].platform ?? calls[board].id,
@@ -88,14 +89,20 @@ function scan(feed, trips, origin, destination, time, buffer, reverse = false) {
   return answer;
 }
 
-export function plan(feed, from, to, date, time, buffer) {
+export function plan(feed, from, to, date, time, buffer, modes = null, allowWalks = true) {
   if (from === to || (feed.live && (date < feed.first || date > feed.last))) return null;
   const scale = feed.live ? 60 : 1;
   const services = activeServices(feed, date);
-  const trips = feed.trips.filter((t) => services.has(t.service));
-  const latest = (reserve) => scan(feed, trips, to, from, Infinity, reserve, true)?.time;
+  const key = date.replaceAll('-', '');
+  const trips = feed.trips.filter(
+    (t) =>
+      (!modes || modes.includes(feed.modes[t.line])) &&
+      (t.dates ? t.dates.includes(key) : services.has(t.service)),
+  );
+  const latest = (reserve) =>
+    scan(feed, trips, to, from, Infinity, reserve, true, allowWalks)?.time;
   function journey(start, reserve) {
-    const path = scan(feed, trips, from, to, start, reserve);
+    const path = scan(feed, trips, from, to, start, reserve, false, allowWalks);
     if (!path) return;
     const { legs } = path;
     const transfers = legs.slice(1).map((leg, i) => {
@@ -104,6 +111,8 @@ export function plan(feed, from, to, date, time, buffer) {
       const arrival = legs[i].end;
       return {
         id,
+        from: legs[i].stops.at(-1),
+        estimated: !!feed.estimated?.[legs[i].exit]?.[leg.entry],
         walk,
         arrival,
         departure: leg.start,

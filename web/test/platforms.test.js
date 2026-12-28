@@ -48,3 +48,48 @@ test('a shared parent never implies a transfer and edges are directional', () =>
   assert.ok(plan(sample(44), 'X', 'B', '2026-12-28', 1400, 0).next);
   assert.equal(plan(sample(45), 'A', 'B', '2026-12-29', 1400, 0), null);
 });
+
+test('mixed itinerary needs both modes and uses the dated evening window', () => {
+  const feed = prepare({
+    first: '2027-01-01',
+    last: '2027-01-02',
+    calendar: {},
+    exceptions: [],
+    parents: { a: 'A', b: 'B', x: 'X', y: 'Y' },
+    walks: { x: { y: 300 } },
+    estimated: { x: { y: true } },
+    modes: { 46: 'bus', R1: 'rail' },
+    packed: [
+      [
+        '46',
+        'prior',
+        [
+          ['a', 82800, 82800],
+          ['x', 86280, 86280],
+        ],
+        ['20270101'],
+        'Harbour',
+      ],
+      [
+        'R1',
+        'tomorrow',
+        [
+          ['y', 86580, 86580],
+          ['b', 88200, 88200],
+        ],
+        ['20270101'],
+        'Mataró',
+      ],
+    ],
+  });
+  const route = (day, modes) => plan(feed, 'A', 'B', day, 1350, 0, modes);
+  const result = route('2027-01-01', ['bus', 'rail']);
+  assert.equal(plan(feed, 'A', 'B', '2027-01-01', 1350, 0, null, false), null);
+  assert.equal(result.last.first.headsign, 'Harbour');
+  assert.equal(result.last.transfers[0].estimated, true);
+  assert.equal(result.last.transfers[0].from, 'X');
+  assert.equal(result.last.transfers[0].id, 'Y');
+  assert.equal(result.last.transfers[0].margin, 0);
+  assert.equal(route('2027-01-01', ['rail']), null);
+  assert.equal(route('2027-01-02', ['bus', 'rail']), null);
+});

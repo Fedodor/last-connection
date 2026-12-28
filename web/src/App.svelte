@@ -16,6 +16,7 @@
   } from '@lucide/svelte';
   import { plan, clock } from './route.js';
   import feed from './feed.js';
+  import StopPicker from './StopPicker.svelte';
   import Network from './Network.svelte';
   const live = feed.live;
   const initialFrom = live ? 'P.6660210' : 'PAR',
@@ -44,7 +45,21 @@
   let time = $state(1410),
     buffer = $state(0),
     earliest = $state(false);
-  let result = $derived(plan(feed, from, to, date, time, buffer));
+  const available = live
+    ? ['metro', 'bus', 'rail'].filter((m) => Object.values(feed.modes).includes(m))
+    : [];
+  let allowWalks = $state(true);
+  let modes = $state([...available]);
+  let result = $derived(plan(feed, from, to, date, time, buffer, live ? modes : null, allowWalks));
+  function example(a, b) {
+    reset();
+    from = a;
+    to = b;
+    time = 1320;
+  }
+  function toggle(mode) {
+    modes = modes.includes(mode) ? modes.filter((m) => m !== mode) : [...modes, mode];
+  }
   let missed = $derived(!!result && result.wait < 0);
   let serviceDate = $derived(
     date && !Number.isNaN(Date.parse(date))
@@ -61,10 +76,12 @@
   let end = $derived(trip?.end);
   let transfer = $derived(result?.rejected && feed.stations[result.rejected.id]);
   let unit = $derived(en ? 'min' : 'мин');
-  const start = 1350,
-    finish = live ? 1740 : 1530;
+  const start = live ? 1200 : 1350,
+    finish = live ? 1739 : 1530;
   const stations = Object.entries(feed.stations).sort((a, b) => a[1].localeCompare(b[1]));
   function reset() {
+    allowWalks = true;
+    modes = [...available];
     from = initialFrom;
     to = initialTo;
     date = firstDay;
@@ -134,10 +151,10 @@
               : 'Уже не успеть'
             : en
               ? live
-                ? 'Last departure · service day'
+                ? 'Last departure · 20:00–04:59'
                 : 'Last departure'
               : live
-                ? 'Последний рейс за день движения'
+                ? 'Последний рейс · 20:00–04:59'
                 : 'Последнее отправление'}
       </div>
       <h1>
@@ -162,8 +179,8 @@
       {:else}<p>
           {live
             ? en
-              ? 'No itinerary found for this service date within two transfers.'
-              : 'На эту дату путь с двумя пересадками или меньше не найден.'
+              ? 'No trips match your date, modes and buffer.'
+              : 'Нет подходящих рейсов с учётом даты, транспорта и резерва.'
             : en
               ? 'Select a service date in 2026 or 2027.'
               : 'Выберите дату в 2026 или 2027 году.'}
@@ -171,7 +188,10 @@
     </div>
     <span class="demo">
       <Info size={15} />{live
-        ? 'TMB · GTFS · ' + feed.first + ' — ' + feed.last
+        ? (available.includes('rail') ? 'TMB + Renfe · ' : 'TMB · ') +
+          feed.first +
+          ' — ' +
+          feed.last
         : en
           ? 'Simulated timetable'
           : 'Учебное расписание'}
@@ -185,29 +205,55 @@
           <RotateCcw size={14} />{en ? 'Reset' : 'Сбросить'}
         </button>
       </div>
-      <div class="stops">
-        {#each [true, false] as origin}
-          <label class="stop">
-            <span class={['marker', { square: !origin }]}></span>
-            <span>{origin ? (en ? 'From' : 'Откуда') : en ? 'To' : 'Куда'}</span>
-            <select
-              value={origin ? from : to}
-              onchange={(event) => {
-                if (origin) from = event.currentTarget.value;
-                else to = event.currentTarget.value;
-              }}
+      {#if live}
+        <div class="modes">
+          {#each available as mode}
+            <button
+              aria-pressed={modes.includes(mode)}
+              disabled={feed.kinds[from] === mode || feed.kinds[to] === mode}
+              onclick={() => toggle(mode)}
             >
-              {#each stations as [id, name]}<option
-                  value={id}
-                  disabled={id === (origin ? to : from)}
-                >
-                  {name}
-                </option>{/each}
-            </select>
-            <ChevronDown size={16} />
-          </label>
-        {/each}
-        <button class="swap" aria-label={en ? 'Swap stations' : 'Поменять станции'} onclick={swap}>
+              {mode === 'metro'
+                ? en
+                  ? 'Metro'
+                  : 'Метро'
+                : mode === 'bus'
+                  ? en
+                    ? 'Bus'
+                    : 'Автобус'
+                  : 'Renfe'}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <div class="stops">
+        {#if live}<StopPicker {en} {modes} bind:from bind:to />{:else}
+          {#each [true, false] as origin}
+            <label class="stop">
+              <span class={['marker', { square: !origin }]}></span>
+              <span>{origin ? (en ? 'From' : 'Откуда') : en ? 'To' : 'Куда'}</span>
+              <select
+                value={origin ? from : to}
+                onchange={(event) => {
+                  if (origin) from = event.currentTarget.value;
+                  else to = event.currentTarget.value;
+                }}
+              >
+                {#each stations as [id, name]}<option
+                    value={id}
+                    disabled={id === (origin ? to : from)}
+                  >
+                    {name}
+                  </option>{/each}
+              </select>
+              <ChevronDown size={16} />
+            </label>
+          {/each}
+        {/if}<button
+          class="swap"
+          aria-label={en ? 'Swap stations' : 'Поменять станции'}
+          onclick={swap}
+        >
           <ArrowDownUp size={17} />
         </button>
       </div>
@@ -241,7 +287,9 @@
           style={'--progress:' + ((time - start) / (finish - start)) * 100 + '%'}
         />
         <div class="row ticks">
-          <span>22:30</span><span>{clock((start + finish) / 2)}</span><span>{clock(finish)}</span>
+          <span>{clock(start)}</span><span>{clock(Math.floor((start + finish) / 2))}</span><span>
+            {clock(finish)}
+          </span>
         </div>
         <div class="steps">
           {#each [-10, 5, 10, 15] as step}
@@ -260,7 +308,7 @@
         <div class="counter">
           <button
             aria-label={en ? 'Less buffer' : 'Уменьшить резерв'}
-            disabled={!buffer || (trip && !trip.transfers.length)}
+            disabled={!buffer}
             onclick={() => buffer--}
           >
             <Minus size={16} />
@@ -285,10 +333,27 @@
             : 'Учитывается только при пересадке.'}
       </small>
       {#if live}
+        <label class="walk-rule">
+          <input type="checkbox" bind:checked={allowWalks} />{en
+            ? 'Allow estimated walking links'
+            : 'Разрешить расчётные переходы'}
+        </label>
+        <div class="samples">
+          {#if feed.stations['2.80.692816']}<button
+              onclick={() => example('2.80.692816', initialTo)}
+            >
+              T2B → Marina
+            </button>{/if}
+          {#if feed.stations['rail:71701']}<button
+              onclick={() => example(initialFrom, 'rail:71701')}
+            >
+              Paral·lel → Sitges
+            </button>{/if}
+        </div>
         <div class="notice">
           {en
-            ? 'Up to two transfers. +1 means the next day. Overnight service may continue on the next timetable.'
-            : 'До двух пересадок. +1 означает следующие сутки. Ночью движение может продолжаться по расписанию следующего дня.'}
+            ? '20:00–04:59 · Up to two changes. Bus times and walks marked ≈ are estimates. Check access on foot.'
+            : '20:00–04:59 · До двух пересадок. Время автобусов и переходов с ≈ оценочное. Проверьте путь пешком.'}
         </div>
       {:else}<button
           class="example"
@@ -334,10 +399,14 @@
             {#each trip.legs as leg, i}
               {#if i}
                 <span class="walk">
-                  <Footprints size={16} />{duration(trip.transfers[i - 1].walk)}
+                  <Footprints size={16} />{trip.transfers[i - 1].estimated ? '≈' : ''}{duration(
+                    trip.transfers[i - 1].walk,
+                  )}
                 </span>
               {/if}
-              <span class="track" style={'--line:' + feed.lines[leg.line]}><b>{leg.line}</b></span>
+              <span class="track" style={'--line:' + feed.lines[leg.line]}>
+                <b>{live && feed.modes[leg.line] === 'bus' ? '≈' : ''}{leg.line}</b>
+              </span>
             {/each}
             <strong>
               {clock(end)}{#if end >= 1440}<sup>+1</sup>{/if}
@@ -346,6 +415,34 @@
           <div class="row endpoints">
             <span>{feed.stations[from]}</span><span>{feed.stations[to]}</span>
           </div>
+          {#if live}
+            <div class="legs">
+              {#each trip.legs as leg}
+                <div>
+                  <b style={'border-color:' + feed.lines[leg.line]}>
+                    {feed.modes[leg.line] === 'rail'
+                      ? 'Renfe'
+                      : feed.modes[leg.line] === 'bus'
+                        ? en
+                          ? 'Bus ≈'
+                          : 'Автобус ≈'
+                        : en
+                          ? 'Metro'
+                          : 'Метро'}
+                    {leg.line}
+                  </b>
+                  <div class="directions">
+                    {feed.stations[leg.stops[0]]} → {feed.stations[leg.stops.at(-1)]}
+                    {#if leg.headsign}<small>
+                        {en ? 'Towards' : 'В сторону'}
+                        {leg.headsign}
+                      </small>{/if}
+                  </div>
+                  <small>{clock(leg.start)} → {clock(leg.end)}</small>
+                </div>
+              {/each}
+            </div>
+          {/if}
           <div class="explain">
             {#if missed && result.rejected}
               <Info size={17} /><span>
@@ -365,7 +462,11 @@
               <div class="changes">
                 {#each trip.transfers as change}
                   <div class="change">
-                    <TrainFront size={17} /><b>{feed.stations[change.id]}</b>
+                    <TrainFront size={17} /><b>
+                      {change.estimated ? '≈ ' : ''}{change.from !== change.id
+                        ? feed.stations[change.from] + ' → '
+                        : ''}{feed.stations[change.id]}
+                    </b>
                     <span>{clock(change.arrival)} → {clock(change.departure)}</span>
                     <span>{en ? 'Spare time' : 'Запас'} {duration(change.margin - buffer)}</span>
                   </div>
@@ -383,8 +484,8 @@
     <span>
       {live
         ? en
-          ? 'Source: TMB · Barcelona time · Service day only, no live disruptions.'
-          : 'Источник — TMB · Время Барселоны · Один день движения, без оперативных изменений.'
+          ? 'Local timetable · Barcelona time · No real-time disruptions · +1 next day'
+          : 'Расписание · Время Барселоны · Без оперативных изменений · +1 следующие сутки'
         : en
           ? 'Fictional times · Not for travel · Barcelona local time'
           : 'Время вымышленное · Не для реальных поездок · Время Барселоны'}

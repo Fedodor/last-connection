@@ -5,13 +5,16 @@ export function prepare(raw) {
     incoming = {};
   for (const [a, links] of Object.entries(walks)) {
     for (const [b, seconds] of Object.entries(links)) {
-      (incoming[b] ??= []).push({ to: a, seconds });
-      (edges[a] ??= []).push({ to: b, seconds });
+      const estimated = !!feed.estimated?.[a]?.[b];
+      (incoming[b] ??= []).push({ to: a, seconds, estimated });
+      (edges[a] ??= []).push({ to: b, seconds, estimated });
     }
   }
-  const trips = packed.map(([line, service, rows]) => ({
+  const trips = packed.map(([line, service, rows, dates, headsign]) => ({
     line,
     service,
+    dates,
+    headsign,
     calls: rows.map(([platform, arrival, departure]) => ({
       id: parents[platform],
       platform,

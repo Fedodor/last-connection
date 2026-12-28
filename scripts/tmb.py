@@ -2,16 +2,18 @@
 
 import argparse
 import csv
-from datetime import date, datetime, timedelta
 import io
 import json
 import os
-from pathlib import Path
 import tempfile
 import urllib.parse
 import urllib.request
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from zipfile import ZipFile
 from zoneinfo import ZoneInfo
+
+from transit import interpolate, night_rows, rail_tables, service_days, walking_links
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web/src/tmb.local.json"
@@ -30,12 +32,23 @@ def download():
         }
     )
     url = "https://api.tmb.cat/v1/static/datasets/gtfs.zip?" + query
+    return fetch_zip(url, "TMB")
+
+
+def download_renfe():
+    return fetch_zip(
+        "https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip",
+        "Renfe",
+    )
+
+
+def fetch_zip(url, operator):
     try:
         with urllib.request.build_opener(NoRedirect).open(url, timeout=90) as response:
             data = response.read(64 * 1024 * 1024 + 1)
     except OSError as exc:
         raise SystemExit(
-            f"TMB download failed ({getattr(exc, 'code', 'network')})"
+            f"{operator} download failed ({getattr(exc, 'code', 'network')})"
         ) from None
     if len(data) > 64 * 1024 * 1024 or not data.startswith(b"PK"):
         raise SystemExit("Expected a GTFS ZIP of at most 64 MiB")
@@ -49,7 +62,7 @@ def seconds(value):
     return h * 3600 + m * 60 + s
 
 
-def compile_feed(z, first, days):
+def compile_feed(z, first, days, renfe=None):
     def rows(name):
         with io.TextIOWrapper(
             z.open(name + ".txt"), encoding="utf-8-sig", newline=""
@@ -57,10 +70,10 @@ def compile_feed(z, first, days):
             yield from csv.DictReader(source)
 
     info = next(rows("feed_info"))
-    dates = [(first + timedelta(days=n)).strftime("%Y%m%d") for n in range(days)]
+    dates = [(first + timedelta(days=n)).strftime("%Y%m%d") for n in range(days + 1)]
     if not info["feed_start_date"] <= dates[0] <= dates[-1] <= info["feed_end_date"]:
         raise ValueError("Requested dates outside feed validity")
-    routes = {r["route_id"]: r for r in rows("routes") if r["route_type"] == "1"}
+    routes = {r["route_id"]: r for r in rows("routes") if r["route_type"] in ("1", "3")}
     calendar = {r["service_id"]: r for r in rows("calendar")}
     exceptions = [r for r in rows("calendar_dates") if r["date"] in dates]
     services = set(calendar) | {
@@ -88,29 +101,57 @@ def compile_feed(z, first, days):
         for tid, arr, dep, stop, seq in reader:
             if tid in trips:
                 times.setdefault(tid, []).append(
-                    (int(seq), stop, seconds(arr), seconds(dep))
+                    (
+                        int(seq),
+                        stop,
+                        seconds(arr) if arr else None,
+                        seconds(dep) if dep else None,
+                    )
                 )
+    stops = {s["stop_id"]: s for s in rows("stops")}
+    active = service_days(calendar, exceptions, dates)
+    if renfe:
+        with ZipFile(renfe) as archive:
+            rr, rt, rtime, rs, ra = rail_tables(archive, dates, seconds)
+        if set(trips) & set(rt) or set(active) & set(ra) or set(routes) & set(rr):
+            raise ValueError("Feed identifiers overlap")
+        routes.update(rr)
+        trips.update(rt)
+        times.update(rtime)
+        stops.update(rs)
+        active.update(ra)
     packed = []
+    kinds = {}
+    modes = {}
+
     used = set()
     for tid, calls in times.items():
         calls.sort()
-        if calls[-1][2] < 21 * 3600:
+        if calls[0][3] is None or calls[-1][2] is None:
+            raise ValueError("Missing trip endpoint time")
+        if calls[-1][2] < 20 * 3600 and calls[0][3] >= 5 * 3600:
             continue
+        if any(c[2] is None for c in calls):
+            interpolate(calls, stops)
         previous = 0
         for _, stop, arr, dep in calls:
             if not previous <= arr <= dep:
                 raise ValueError("Non-monotonic stop times")
             previous = dep
-            used.add(stop)
         trip = trips[tid]
-        packed.append(
-            [
-                routes[trip["route_id"]]["route_short_name"],
-                trip["service_id"],
-                [row[1:] for row in calls],
-            ]
-        )
-    stops = {s["stop_id"]: s for s in rows("stops")}
+        route = routes[trip["route_id"]]
+        line = route["route_short_name"]
+        mode = {"1": "metro", "3": "bus", "2": "rail"}[route["route_type"]]
+        for record in night_rows(line, trip["service_id"], calls, active, dates):
+            headsign = (
+                trip.get("trip_headsign", "").strip()
+                or stops[calls[-1][1]]["stop_name"]
+            )
+            packed.append([*record, headsign])
+            modes[line] = mode
+            for sid, _, _ in record[2]:
+                used.add(sid)
+                kinds[stops[sid]["parent_station"] or sid] = mode
     stations, coords, parents, walks = {}, {}, {}, {}
     for sid in sorted(used):
         s = stops[sid]
@@ -127,24 +168,37 @@ def compile_feed(z, first, days):
             walks.setdefault(a, {})[b] = int(edge["min_transfer_time"])
     if not packed or not walks:
         raise ValueError("No metro timetable or transfers")
-    return dict(
-        packed=packed,
-        stations=stations,
-        parents=parents,
-        coords=coords,
-        walks=walks,
-        calendar=calendar,
-        exceptions=exceptions,
-        first=first.isoformat(),
-        last=(first + timedelta(days=days - 1)).isoformat(),
-        version=info["feed_version"],
-        lines={r["route_short_name"]: "#" + r["route_color"] for r in routes.values()},
-    )
+    return {
+        "packed": packed,
+        "kinds": kinds,
+        "modes": modes,
+        "estimated": walking_links(kinds, parents, coords, walks),
+        "codes": {
+            sid: stops[sid].get("stop_code", "")
+            for sid in used
+            if kinds[parents[sid]] == "bus"
+        },
+        "stations": stations,
+        "parents": parents,
+        "coords": coords,
+        "walks": walks,
+        "calendar": calendar,
+        "exceptions": exceptions,
+        "first": first.isoformat(),
+        "last": (first + timedelta(days=days - 1)).isoformat(),
+        "version": info["feed_version"],
+        "lines": {
+            r["route_short_name"]: "#" + r["route_color"] for r in routes.values()
+        },
+    }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--zip", type=Path)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--renfe", type=Path)
+    group.add_argument("--download-renfe", action="store_true")
     parser.add_argument(
         "--start",
         type=date.fromisoformat,
@@ -153,7 +207,12 @@ if __name__ == "__main__":
     parser.add_argument("--days", type=int, choices=range(1, 15), default=7)
     args = parser.parse_args()
     with ZipFile(args.zip or download()) as archive:
-        data = compile_feed(archive, args.start, args.days)
+        data = compile_feed(
+            archive,
+            args.start,
+            args.days,
+            download_renfe() if args.download_renfe else args.renfe,
+        )
     with tempfile.NamedTemporaryFile("w", dir=OUT.parent, delete=False) as f:
         json.dump(data, f, separators=(",", ":"))
     os.replace(f.name, OUT)

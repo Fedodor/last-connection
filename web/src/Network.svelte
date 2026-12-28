@@ -1,9 +1,10 @@
 <script>
   import feed from './feed.js';
   let { journey, from, to, en, zoomed = $bindable(false) } = $props();
-  const ids = Object.keys(feed.coords);
+  const metro = Object.keys(feed.coords).filter((id) => feed.kinds[id] === 'metro');
   const edges = new Map();
   for (const trip of feed.trips) {
+    if (feed.modes[trip.line] !== 'metro') continue;
     for (let i = 1; i < trip.calls.length; i++) {
       const pair = [trip.calls[i - 1].id, trip.calls[i].id].sort();
       edges.set(trip.line + pair.join('/'), { line: trip.line, pair });
@@ -11,6 +12,7 @@
   }
   let legs = $derived(journey?.legs ?? []);
   let active = $derived([...new Set(legs.flatMap((l) => l.stops))]);
+  let ids = $derived([...new Set([...metro, ...active, from, to])]);
   let keys = $derived([from, ...(journey?.transfers ?? []).map((t) => t.id), to]);
   let points = $derived.by(() => {
     const focus = zoomed || !active.length ? ids : active;
@@ -36,7 +38,7 @@
     return [...new Set([...keys, ...active])]
       .map((id) => {
         const [x, y] = points[id],
-          name = feed.stations[id].split(' | ')[0];
+          name = feed.stations[id].split(' | ')[0].slice(0, 25);
         const w = Math.min(name.length * 9 + 16, 265);
         const left = Math.max(w / 2 + 6, Math.min(x, 794 - w / 2));
         for (const dy of [-26, 34, -56, 64, -86, 94]) {
@@ -86,6 +88,15 @@
         stroke={feed.lines[edge.line]}
         opacity=".34"
         stroke-width="4"
+      />
+    {/each}
+    {#each legs.slice(1) as leg, i}
+      <polyline
+        points={path([legs[i].stops.at(-1), leg.stops[0]])}
+        fill="none"
+        stroke="#fff"
+        stroke-dasharray="4 4"
+        stroke-width="3"
       />
     {/each}
     {#each legs as leg}

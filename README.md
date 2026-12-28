@@ -45,28 +45,44 @@ npm run build
 
 Open `web/dist/index.html` or run `npm run dev` from `web/`. Run the Maven command again after editing the timetable. The generated `web/src/timetable.json` stays out of Git.
 
-## Private TMB timetable
+## Private timetable for metro, buses and Rodalies
 
-The optional [Python importer](scripts/tmb.py) reads official TMB metro schedules. Use Python 3.11+ with time zone data and a [TMB developer account](https://developer.tmb.cat/). Set `TMB_APP_ID` and `App_Tmb` in the importer environment only. The latter is the API key. Keep both out of client configuration, Git and shell history.
+The optional [Python importer](scripts/tmb.py) combines TMB metro and bus services with optional Renfe trains. Use Python 3.11+ with time zone data and a [TMB developer account](https://developer.tmb.cat/). Set `TMB_APP_ID` and `App_Tmb` in the importer environment only. The latter is the API key. Keep both out of client configuration, Git and shell history.
 
 From the repository root, after installing the web dependencies, run
 
 ```sh
 python3 -m unittest discover -s scripts
-python3 scripts/tmb.py --days 7
+python3 scripts/tmb.py --days 7 --download-renfe
 cd web
 npm run build:tmb
 ```
 
-Open `web/dist-tmb/index.html`. The start date defaults to today in Barcelona. Use `--start YYYY-MM-DD` and 1–14 days within the feed validity period. For offline import, add `--zip /path/to/gtfs.zip` with a trusted TMB archive. Refresh by rerunning both the importer and the build. Python reads the ZIP without extracting its files. The generated JSON and private HTML are ignored by Git. Check TMB’s reuse terms before distributing either. Public CI builds only the synthetic timetable.
+Open `web/dist-tmb/index.html`. The start date defaults to today in Barcelona. Use `--start YYYY-MM-DD` and 1–14 evenings. Both sources must cover the following morning too. Omit `--download-renfe` for TMB only. To use trusted local archives instead of the download options, run
 
-The network view projects station coordinates on a grid. Segments connect consecutive stops. The search uses integer seconds, directional minimum transfer times between platforms, and grouping by parent station for origins and destinations. A shared station name alone never permits a transfer. The app considers trips ending at or after 21:00 on the selected service day and allows up to two changes. Times past 24:00 carry into the next morning. A separate service day may include further departures, especially during continuous weekend service. Always check [TMB](https://www.tmb.cat/) before travelling. Disruptions, delays, station access and real-time train positions are outside this snapshot.
+```sh
+python3 scripts/tmb.py --zip /path/to/tmb.zip --renfe /path/to/renfe.zip --days 7
+```
+
+Rerun the importer and web build to refresh. The [Renfe Cercanías feed](https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip) is fetched separately without TMB credentials. Generated JSON and private HTML are ignored by Git. Check both operators’ reuse terms before distributing either. Public CI builds only the synthetic timetable.
+
+### Exploring the private build
+
+- Search by name without accents, bus stop number or line. Each bus stop has a separate ID for its direction. Use the mode buttons to restrict intermediate rides. Endpoint modes stay enabled.
+- Try **T2B → Marina** to combine bus and metro, or **Paral·lel → Sitges** for metro and Rodalies when available. Check the destination sign on each leg. The network view projects stop coordinates and draws straight segments between calls.
+- Each evening covers 20:00 through 04:59 local time. Post-midnight services can have times like 24:15 on the selected date or 00:15 on the next calendar date. The [importer](scripts/transit.py) resolves both calendars, including exceptions. “Last” means the last feasible route within this window and a maximum of two changes. Service can continue later.
+
+### Accuracy and coverage
+
+- TMB provides some bus arrival times only at reference stops. The importer estimates intermediate times by cumulative straight-line distance. The interface flags all bus legs with ≈. It does not include other operators such as Nitbus.
+- Metro transfers use directional GTFS minimum times. Optional estimated links use a 160 m radius, extended to 320 m for rail, with a detour factor of 1.35, walking speed of 1.1 m/s and extra access time. They do not account for barriers, crossings or station entrances. Disable estimated walks to use only explicit transfer edges. Apply a separate safety buffer to every change.
+- Renfe coverage uses train services in the Catalonia group (route IDs beginning with 51, GTFS type 2). Replacement buses, long-distance trains and other operators are excluded. Fares, step-free access, disruptions and delays are outside the snapshot. Confirm travel with [TMB](https://www.tmb.cat/) and [Rodalies](https://rodalies.gencat.cat/).
 
 ## Scope and next steps
 
 The fixture covers 2026–2027 with three lines, two same-station interchanges, minute-aligned times and unrestricted boarding. The [exhaustive test oracle](web/test/route.test.js) checks the latest departure and earliest arrival for 182 ordered station pairs across three service and buffer combinations. The synthetic fixture uses uniform walking times at each interchange. Both modes scan all active trips.
 
-- Merge adjacent service days for continuous overnight service and display disruptions separately.
+- Add verified pedestrian paths and display disruptions separately.
 - Benchmark route-indexed RAPTOR against the full trip scan.
 - Add a geographic view with MapLibre and publish reproducible benchmarks.
 
